@@ -1,0 +1,65 @@
+// Package tun creates and manages the TUN interface used by the Mesh tunnel.
+package tun
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+var (
+	ErrUnsupported = errors.New("tun: unsupported platform")
+	ErrInvalidName = errors.New("tun: invalid interface name")
+)
+
+const (
+	IfNamePrefix = "cfm"
+	MaxIfNameLen = 15
+)
+
+// Device is one open TUN interface.
+type Device interface {
+	Name() string
+	MTU() int
+	Read(buf []byte) (int, error)
+	Write(pkt []byte) error
+	Close() error
+}
+
+func New(clientIPv4, clientIPv6, ifName string, mtu int) (Device, error) {
+	if err := validateName(ifName); err != nil {
+		return nil, err
+	}
+	if mtu <= 0 {
+		return nil, fmt.Errorf("tun: invalid MTU %d", mtu)
+	}
+	return newPlatform(clientIPv4, clientIPv6, ifName, mtu)
+}
+
+// IfName derives a deterministic interface name from a node UUID.
+func IfName(uuid string) string {
+	clean := strings.ReplaceAll(uuid, "-", "")
+	if len(clean) < 4 {
+		return IfNamePrefix + "0"
+	}
+
+	value, err := strconv.ParseUint(clean[len(clean)-4:], 16, 16)
+	if err != nil {
+		return IfNamePrefix + "0"
+	}
+	return IfNamePrefix + strconv.FormatUint(value, 10)
+}
+
+// validateName keeps a bad UUID from reaching exec.Command as an argument.
+func validateName(name string) error {
+	if name == "" || len(name) > MaxIfNameLen {
+		return ErrInvalidName
+	}
+	for _, r := range name {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '_' {
+			return ErrInvalidName
+		}
+	}
+	return nil
+}

@@ -1,15 +1,10 @@
-// Package version carries build metadata injected at link time.
+// Package version exposes build metadata injected at link time.
 package version
 
-// These values are overridden via -ldflags at build time:
-//
-//	go build -ldflags "-X .../internal/version.Version=1.2.3"
+// Values overridden with -ldflags at build time.
 var (
-	// Version is the semantic version of the binary.
-	Version = "dev"
-	// Commit is the git revision the binary was built from.
-	Commit = "unknown"
-	// BuildTime is the RFC 3339 timestamp of the build.
+	Version   = "dev"
+	Commit    = "unknown"
 	BuildTime = "unknown"
 )
 

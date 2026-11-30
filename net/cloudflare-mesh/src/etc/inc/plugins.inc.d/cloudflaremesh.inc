@@ -48,21 +48,13 @@ function cloudflaremesh_services()
             'stop' => ['cloudflaremesh stop'],
         ],
         'name' => 'cloudflaremesh',
-        /*
-         * One daemon runs per node, so a single PID does not describe the
-         * service. The supervisor written by `cfmesh service start` owns this
-         * file (phase 2); until then the widget reports the service as stopped.
-         */
+        // One daemon per node; the supervisor owns this file (phase 2).
         'pidfile' => '/var/run/cfmesh.pid',
     ];
 
     return $services;
 }
 
-/**
- * Register the cfm* TUN devices so they can be assigned as interfaces,
- * following the WireGuard integration model.
- */
 function cloudflaremesh_devices()
 {
     return [[

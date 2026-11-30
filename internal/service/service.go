@@ -1,5 +1,4 @@
-// Package service implements the lifecycle commands used by OPNsense configd:
-// starting and stopping one daemon process per configured node.
+// Package service implements the lifecycle helpers used by OPNsense configd.
 package service
 
 import (
@@ -16,7 +15,6 @@ import (
 // ErrNotImplemented marks behaviour scheduled for a later phase.
 var ErrNotImplemented = errors.New("not implemented yet")
 
-// ListNodes returns every node configuration present on disk.
 func ListNodes(dir string) ([]*config.Node, error) {
 	if dir == "" {
 		dir = config.NodesDir
@@ -44,10 +42,8 @@ func ListNodes(dir string) ([]*config.Node, error) {
 	return nodes, nil
 }
 
-// Status is the reported state of a node.
 type Status string
 
-// Possible node states.
 const (
 	StatusRunning  Status = "running"
 	StatusStopped  Status = "stopped"
@@ -55,7 +51,6 @@ const (
 	StatusUnknown  Status = "unknown"
 )
 
-// PIDAlive reports whether a process with the given PID exists.
 func PIDAlive(pid int) bool {
 	if pid <= 0 {
 		return false
@@ -64,12 +59,9 @@ func PIDAlive(pid int) bool {
 	if err != nil {
 		return false
 	}
-	// Signal 0 performs the kernel's existence and permission check without
-	// delivering anything to the process.
 	return process.Signal(syscall.Signal(0)) == nil
 }
 
-// ReadPID reads a PID file, returning 0 when absent or invalid.
 func ReadPID(path string) int {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -82,7 +74,6 @@ func ReadPID(path string) int {
 	return pid
 }
 
-// NodeStatus reports the runtime state of a node.
 func NodeStatus(node *config.Node) Status {
 	pid := ReadPID(node.PIDFile)
 	if pid == 0 {

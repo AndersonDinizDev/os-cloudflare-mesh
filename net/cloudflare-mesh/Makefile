@@ -7,10 +7,8 @@ PLUGIN_WWW=		https://github.com/AndersonDinizDev/os-cloudflare-mesh
 PLUGIN_LICENSE=		BSD2CLAUSE
 PLUGIN_LICENSE_TEXT=	BSD 2-Clause License
 
-# The daemon binary is provided by the FreeBSD port of the same name, following
-# the convention used by net/cloudflared and security/netbird. The port is
-# published in phase 5; until then the dependency stays commented so the
-# package can be built and installed from source for testing.
+# The daemon comes from the FreeBSD port of the same name (net/cloudflared
+# convention). Published in phase 5, so the dependency stays commented.
 # PLUGIN_DEPENDS=	cloudflare-mesh
 
 .include "../../Mk/plugins.mk"

@@ -1,0 +1,76 @@
+// Package tunnel implements the MASQUE/Connect-IP client and the packet pump.
+package tunnel
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+var (
+	ErrNoDialer   = errors.New("tunnel: dialer is required")
+	ErrNoDevice   = errors.New("tunnel: device is required")
+	ErrNoEndpoint = errors.New("tunnel: no endpoint configured")
+)
+
+// Device is the TUN interface the tunnel reads from and writes to.
+type Device interface {
+	Read(buf []byte) (int, error)
+	Write(pkt []byte) error
+}
+
+// Conn is one established Connect-IP connection.
+type Conn interface {
+	WritePacketBuffer(buf []byte, offset, n int) ([]byte, error)
+	ReadPacketZeroCopy(blocking bool) ([]byte, error)
+	Close() error
+}
+
+// Dialer establishes a Connect-IP connection.
+type Dialer interface {
+	Dial(ctx context.Context) (Conn, error)
+}
+
+// DatagramHeadroom is the space reserved before the packet in the write buffer.
+const DatagramHeadroom = 1
+
+const (
+	DefaultInitialDelay = 5 * time.Second
+	DefaultMaxDelay     = 60 * time.Second
+)
+
+// Config describes one tunnel to maintain.
+type Config struct {
+	Dialer          Dialer
+	Device          Device
+	MTU             int
+	InitialDelay    time.Duration
+	MaxDelay        time.Duration
+	AlwaysReconnect bool
+	Logf            func(format string, args ...any)
+}
+
+func (c *Config) applyDefaults() {
+	if c.InitialDelay <= 0 {
+		c.InitialDelay = DefaultInitialDelay
+	}
+	if c.MaxDelay <= 0 {
+		c.MaxDelay = DefaultMaxDelay
+	}
+	if c.MTU <= 0 {
+		c.MTU = 1280
+	}
+	if c.Logf == nil {
+		c.Logf = func(string, ...any) {}
+	}
+}
+
+func (c *Config) validate() error {
+	if c.Dialer == nil {
+		return ErrNoDialer
+	}
+	if c.Device == nil {
+		return ErrNoDevice
+	}
+	return nil
+}

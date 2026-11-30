@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: false  # no go.sum yet; enable once dependencies exist
+          cache: true
 
       - name: gofmt
         run: |
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: false  # no go.sum yet; enable once dependencies exist
+          cache: true
       - uses: golangci/golangci-lint-action@v6
         with:
           version: latest

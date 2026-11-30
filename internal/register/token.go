@@ -1,12 +1,4 @@
 // Package register handles Cloudflare Mesh node enrollment.
-//
-// The enrollment flow was validated against the live API:
-//
-//	POST https://api.cloudflareclient.com/v1/accounts/{account_tag}/warp_connector
-//	Authorization: Bearer {tunnel_secret}
-//
-// The panel token is base64-encoded JSON with three fields:
-// account tag, tunnel id and tunnel secret.
 package register
 
 import (
@@ -16,16 +8,15 @@ import (
 	"fmt"
 )
 
-// Field names used by the Cloudflare panel token (short keys).
-const (
-	tokenKeyAccountTag    = "a"
-	tokenKeyTunnelID      = "t"
-	tokenKeyTunnelSecret  = "s"
-	expectedTokenPartsNum = 3
-)
-
 // ErrInvalidToken is returned when the token cannot be decoded or is incomplete.
 var ErrInvalidToken = errors.New("cloudflare mesh: invalid node token")
+
+const (
+	tokenKeyAccountTag   = "a"
+	tokenKeyTunnelID     = "t"
+	tokenKeyTunnelSecret = "s"
+	expectedTokenFields  = 3
+)
 
 // NodeToken is the decoded form of the node token shown in the Cloudflare panel.
 type NodeToken struct {
@@ -34,10 +25,7 @@ type NodeToken struct {
 	TunnelSecret string
 }
 
-// ParseToken decodes the base64 JSON token copied from the Cloudflare dashboard.
-//
-// The token is accepted both with and without base64 padding and with the
-// URL-safe alphabet, because the dashboard has emitted both over time.
+// ParseToken decodes the base64 JSON token from the Cloudflare dashboard.
 func ParseToken(raw string) (*NodeToken, error) {
 	if raw == "" {
 		return nil, fmt.Errorf("%w: empty", ErrInvalidToken)
@@ -59,7 +47,7 @@ func ParseToken(raw string) (*NodeToken, error) {
 		TunnelSecret: fields[tokenKeyTunnelSecret],
 	}
 	if token.AccountTag == "" || token.TunnelID == "" || token.TunnelSecret == "" {
-		return nil, fmt.Errorf("%w: missing field (need %d keys)", ErrInvalidToken, expectedTokenPartsNum)
+		return nil, fmt.Errorf("%w: need %d keys", ErrInvalidToken, expectedTokenFields)
 	}
 
 	return token, nil
@@ -72,6 +60,7 @@ func decodeBase64(raw string) ([]byte, error) {
 		base64.URLEncoding,
 		base64.RawURLEncoding,
 	}
+
 	var lastErr error
 	for _, enc := range encodings {
 		out, err := enc.DecodeString(raw)

@@ -1,5 +1,5 @@
-// Package config defines the runtime configuration consumed by the cfmesh daemon
-// and the persisted enrollment state produced by the register command.
+// Package config defines the runtime configuration consumed by the daemon and
+// the persisted enrollment state produced by the register command.
 package config
 
 import (
@@ -10,33 +10,24 @@ import (
 	"path/filepath"
 )
 
-// Paths used by the plugin on OPNsense.
 const (
-	// BaseDir holds per-node configuration and enrollment state.
-	BaseDir = "/usr/local/etc/cloudflaremesh"
-	// NodesDir holds one JSON file per configured node.
+	BaseDir  = "/usr/local/etc/cloudflaremesh"
 	NodesDir = BaseDir + "/nodes"
-	// RunDir holds PID files.
-	RunDir = "/var/run"
-	// FileMode is the permission used for files containing secrets.
+	RunDir   = "/var/run"
+
 	FileMode os.FileMode = 0o600
-	// DirMode is the permission used for directories.
-	DirMode os.FileMode = 0o700
+	DirMode  os.FileMode = 0o700
+
+	DefaultMTU = 1280
 )
 
-// DefaultMTU is the MASQUE interface MTU. The Cloudflare node guide recommends
-// 1381 bytes; 1280 is the conservative IPv6-safe value.
-const DefaultMTU = 1280
-
-// Errors returned while loading or validating a node configuration.
 var (
 	ErrNoUUID      = errors.New("config: uuid is required")
 	ErrNoRegistrat = errors.New("config: registration state is missing")
 	ErrNoEndpoint  = errors.New("config: registration has no endpoint")
 )
 
-// Registration is the state obtained from the Cloudflare API when the node is
-// enrolled. It is written once by the register command and read by the daemon.
+// Registration is the state obtained at enrollment.
 type Registration struct {
 	ID             string   `json:"id"`
 	AccountTag     string   `json:"account_tag"`
@@ -63,14 +54,11 @@ type Node struct {
 	PIDFile          string       `json:"pid_file"`
 	Registration     Registration `json:"registration"`
 
-	// path is the file this node was loaded from; not serialized.
 	path string
 }
 
-// Path returns the file location of this node configuration.
 func (n *Node) Path() string { return n.path }
 
-// Validate checks the fields the daemon depends on.
 func (n *Node) Validate() error {
 	if n.UUID == "" {
 		return ErrNoUUID
@@ -84,7 +72,6 @@ func (n *Node) Validate() error {
 	return nil
 }
 
-// ApplyDefaults fills optional fields with their standard values.
 func (n *Node) ApplyDefaults() {
 	if n.MTU == 0 {
 		n.MTU = DefaultMTU
@@ -97,7 +84,6 @@ func (n *Node) ApplyDefaults() {
 	}
 }
 
-// PathFor returns the configuration file path for a node UUID.
 func PathFor(uuid string) string {
 	return filepath.Join(NodesDir, uuid+".json")
 }
@@ -122,9 +108,7 @@ func Load(path string) (*Node, error) {
 	return &node, nil
 }
 
-// Save writes the node configuration atomically with restrictive permissions.
-// The file contains secrets, so it is never world readable and never partially
-// written: a temporary file is renamed over the destination.
+// Save writes the node configuration atomically with mode 0600.
 func (n *Node) Save(dir string) error {
 	n.ApplyDefaults()
 	if err := n.Validate(); err != nil {
