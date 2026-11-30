@@ -24,27 +24,35 @@ import (
 
 // Exit codes are part of the configd contract.
 const (
-	exitOK       = 0
-	exitError    = 1
-	exitUsage    = 2
-	exitNotReady = 3
+	exitOK    = 0
+	exitError = 1
+	exitUsage = 2
 )
 
 const usageText = `cfmesh — Cloudflare Mesh backend for OPNsense
 
 Usage:
   cfmesh version
-  cfmesh register [--token <token>] [--name <device-name>]
+  cfmesh register --uuid <uuid> [--name <device-name>] [--mtu 1280] [--token-file <path>]
   cfmesh daemon --config <path>
   cfmesh service <start|stop|restart|status> [--dir <nodes-dir>]
 `
 
-// Platform seams, replaced in tests.
+const defaultBinaryPath = "/usr/local/sbin/cfmesh"
+
+// Seams replaced in tests.
 var (
-	newDevice = tun.New
-	newDialer = tunnel.NewMasqueDialer
-	maintain  = tunnel.Maintain
+	newDevice        = tun.New
+	newDialer        = tunnel.NewMasqueDialer
+	maintain         = tunnel.Maintain
+	newRegistrar     = func() nodeRegistrar { return register.NewClient() }
+	generateIdentity = register.GenerateKeyPair
+	newServiceRunner = func() *service.Runner { return service.NewRunner(defaultBinaryPath) }
 )
+
+type nodeRegistrar interface {
+	RegisterNode(ctx context.Context, token *register.NodeToken, publicKeySPKI []byte, deviceName string) (*register.Result, error)
+}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
@@ -78,34 +86,94 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("register", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	token := fs.String("token", "", "node token (reads stdin when empty)")
+	uuid := fs.String("uuid", "", "node UUID used for the configuration file")
 	name := fs.String("name", "OPNsense", "device name reported to Cloudflare")
+	mtu := fs.Int("mtu", config.DefaultMTU, "interface MTU")
+	tokenFile := fs.String("token-file", "", "file holding the node token (reads stdin when empty)")
+	dir := fs.String("dir", config.NodesDir, "directory for node configurations")
 
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
 	}
-
-	raw := *token
-	if raw == "" {
-		data, err := io.ReadAll(io.LimitReader(stdin, 8192))
-		if err != nil {
-			fmt.Fprintf(stderr, "cfmesh: read token: %v\n", err)
-			return exitError
-		}
-		raw = strings.TrimSpace(string(data))
+	if *uuid == "" {
+		fmt.Fprintln(stderr, "cfmesh: --uuid is required")
+		return exitUsage
 	}
 
-	parsed, err := register.ParseToken(raw)
+	token, err := readToken(*tokenFile, stdin)
 	if err != nil {
 		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
 		return exitError
 	}
 
-	// Phase 2 replaces this with the API call.
-	fmt.Fprintf(stdout, "token ok: account=%s… tunnel=%s… device=%s\n",
-		short(parsed.AccountTag), short(parsed.TunnelID), *name)
-	fmt.Fprintln(stderr, "cfmesh: registration API is not implemented yet (phase 2)")
-	return exitNotReady
+	identity, err := generateIdentity()
+	if err != nil {
+		fmt.Fprintf(stderr, "cfmesh: generate identity: %v\n", err)
+		return exitError
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	result, err := newRegistrar().RegisterNode(ctx, token, identity.PublicKeySPKI, *name)
+	if err != nil {
+		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+		return exitError
+	}
+
+	if !result.IsConnector {
+		fmt.Fprintf(stderr, "cfmesh: warning: registration is not a connector\n")
+	}
+
+	node := &config.Node{
+		UUID:       *uuid,
+		DeviceName: *name,
+		MTU:        *mtu,
+		Registration: config.Registration{
+			ID:             result.RegistrationID,
+			AccountTag:     result.AccountTag,
+			IsConnector:    result.IsConnector,
+			ClientIPv4:     result.ClientIPv4,
+			ClientIPv6:     result.ClientIPv6,
+			EndpointV4:     result.EndpointV4,
+			EndpointV6:     result.EndpointV6,
+			Ports:          result.Ports,
+			PeerPublicKey:  result.PeerPublicKey,
+			PrivateKeyDER:  base64.StdEncoding.EncodeToString(identity.PrivateKeyPKCS8),
+			CertificateDER: base64.StdEncoding.EncodeToString(identity.CertificateDER),
+			TunnelType:     "masque",
+			Routes:         result.Routes,
+		},
+	}
+
+	if err := node.Save(*dir); err != nil {
+		fmt.Fprintf(stderr, "cfmesh: save configuration: %v\n", err)
+		return exitError
+	}
+
+	fmt.Fprintf(stdout, "node %s registered: id=%s ipv4=%s ipv6=%s endpoint=%s\n",
+		node.UUID, short(result.RegistrationID), result.ClientIPv4, result.ClientIPv6, result.EndpointV4)
+	return exitOK
+}
+
+func readToken(path string, stdin io.Reader) (*register.NodeToken, error) {
+	var raw string
+
+	if path != "" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("read token file: %w", err)
+		}
+		raw = strings.TrimSpace(string(data))
+	} else {
+		data, err := io.ReadAll(io.LimitReader(stdin, 8192))
+		if err != nil {
+			return nil, fmt.Errorf("read token: %w", err)
+		}
+		raw = strings.TrimSpace(string(data))
+	}
+
+	return register.ParseToken(raw)
 }
 
 func runDaemon(args []string, stdout, stderr io.Writer) int {
@@ -203,29 +271,55 @@ func runService(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 
-	nodes, err := service.ListNodes(*dir)
-	if err != nil {
-		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
-		return exitError
-	}
-
 	switch action {
 	case "status":
-		if len(nodes) == 0 {
-			fmt.Fprintln(stdout, "no nodes configured")
-			return exitOK
-		}
-		for _, node := range nodes {
-			fmt.Fprintf(stdout, "%s\t%s\t%s\n", node.UUID, node.DeviceName, service.NodeStatus(node))
+		return printStatus(*dir, stdout, stderr)
+	case "start":
+		summary, err := newServiceRunner().StartAll(*dir)
+		fmt.Fprintln(stdout, summary)
+		if err != nil {
+			fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+			return exitError
 		}
 		return exitOK
-	case "start", "stop", "restart":
-		fmt.Fprintf(stderr, "cfmesh: service %s is not implemented yet (phase 2)\n", action)
-		return exitNotReady
+	case "stop":
+		summary, err := newServiceRunner().StopAll(*dir)
+		fmt.Fprintln(stdout, summary)
+		if err != nil {
+			fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+			return exitError
+		}
+		return exitOK
+	case "restart":
+		runner := newServiceRunner()
+		_, _ = runner.StopAll(*dir)
+		summary, err := runner.StartAll(*dir)
+		fmt.Fprintln(stdout, summary)
+		if err != nil {
+			fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+			return exitError
+		}
+		return exitOK
 	default:
 		fmt.Fprintf(stderr, "cfmesh: unknown service action %q\n", action)
 		return exitUsage
 	}
+}
+
+func printStatus(dir string, stdout, stderr io.Writer) int {
+	nodes, err := service.ListNodes(dir)
+	if err != nil {
+		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+		return exitError
+	}
+	if len(nodes) == 0 {
+		fmt.Fprintln(stdout, "no nodes configured")
+		return exitOK
+	}
+	for _, node := range nodes {
+		fmt.Fprintf(stdout, "%s\t%s\t%s\n", node.UUID, node.DeviceName, service.NodeStatus(node))
+	}
+	return exitOK
 }
 
 func decodeBase64(value string) ([]byte, error) {

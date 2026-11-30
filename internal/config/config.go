@@ -59,6 +59,14 @@ type Node struct {
 
 func (n *Node) Path() string { return n.path }
 
+// ConfigPath returns the file this node is read from.
+func (n *Node) ConfigPath() string {
+	if n.path != "" {
+		return n.path
+	}
+	return PathFor(n.UUID)
+}
+
 func (n *Node) Validate() error {
 	if n.UUID == "" {
 		return ErrNoUUID

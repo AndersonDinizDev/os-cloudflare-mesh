@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/config"
+	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/register"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/tun"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/tunnel"
 )
@@ -58,26 +59,167 @@ func tokenPayload() string {
 		`{"a":"0123456789abcdef0123456789abcdef","t":"01a22cb2-831a-148f-9271-8ffda4985dc0","s":"topsecret"}`))
 }
 
-func TestRegisterFromStdin(t *testing.T) {
-	code, out, errOut := exec(t, tokenPayload(), "register")
-	if code != exitNotReady {
-		t.Fatalf("exit = %d, want %d", code, exitNotReady)
+type stubRegistrar struct {
+	result *register.Result
+	err    error
+	token  *register.NodeToken
+	key    []byte
+	device string
+	calls  int
+}
+
+func (s *stubRegistrar) RegisterNode(_ context.Context, token *register.NodeToken, key []byte, device string) (*register.Result, error) {
+	s.calls++
+	s.token = token
+	s.key = key
+	s.device = device
+	return s.result, s.err
+}
+
+func stubRegistration(t *testing.T, stub *stubRegistrar) func() {
+	t.Helper()
+
+	origRegistrar, origIdentity := newRegistrar, generateIdentity
+	newRegistrar = func() nodeRegistrar { return stub }
+	generateIdentity = func() (*register.KeyPair, error) {
+		return &register.KeyPair{
+			PrivateKeyPKCS8: []byte("private-key"),
+			PublicKeySPKI:   []byte("public-key"),
+			CertificateDER:  []byte("certificate"),
+		}, nil
 	}
-	if !strings.Contains(out, "token ok") {
+
+	return func() { newRegistrar, generateIdentity = origRegistrar, origIdentity }
+}
+
+func successResult() *register.Result {
+	return &register.Result{
+		RegistrationID: "t.01a22c81-562d-1cbd-a616-1943aebbe640",
+		AccountTag:     "0123456789abcdef0123456789abcdef",
+		Organization:   "example-team",
+		IsConnector:    true,
+		ClientIPv4:     "100.96.0.2",
+		ClientIPv6:     "2606:4700:cf1:1000::2",
+		EndpointV4:     "162.159.197.2",
+		EndpointV6:     "2606:4700:102::2",
+		Ports:          []int{443, 500},
+		PeerPublicKey:  "-----BEGIN PUBLIC KEY-----\nMFkw\n-----END PUBLIC KEY-----",
+	}
+}
+
+func TestRegisterCreatesNode(t *testing.T) {
+	dir := t.TempDir()
+	stub := &stubRegistrar{result: successResult()}
+	defer stubRegistration(t, stub)()
+
+	uuid := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+	code, out, errOut := exec(t, tokenPayload(), "register", "--uuid", uuid, "--dir", dir, "--name", "fw1")
+	if code != exitOK {
+		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut)
+	}
+	if !strings.Contains(out, "registered") {
 		t.Errorf("stdout = %q", out)
 	}
-	if strings.Contains(out+errOut, "topsecret") {
-		t.Error("secret leaked to stdout/stderr")
+	if stub.calls != 1 {
+		t.Fatalf("registrar calls = %d, want 1", stub.calls)
+	}
+	if stub.device != "fw1" {
+		t.Errorf("device name = %q", stub.device)
+	}
+	if string(stub.key) != "public-key" {
+		t.Errorf("public key forwarded = %q", stub.key)
+	}
+
+	path := filepath.Join(dir, uuid+".json")
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("node file was not written: %v", err)
+	}
+	if perm := info.Mode().Perm(); perm != config.FileMode {
+		t.Errorf("file mode = %o, want %o", perm, config.FileMode)
+	}
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "topsecret") {
+		t.Error("node token leaked into the configuration file")
+	}
+
+	node, err := config.Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if node.Registration.ID != "t.01a22c81-562d-1cbd-a616-1943aebbe640" {
+		t.Errorf("registration id = %q", node.Registration.ID)
+	}
+	if node.Registration.PrivateKeyDER != base64.StdEncoding.EncodeToString([]byte("private-key")) {
+		t.Errorf("private key was not stored base64 encoded")
+	}
+	if !node.Registration.IsConnector {
+		t.Error("is_connector was not persisted")
 	}
 }
 
 func TestRegisterInvalidToken(t *testing.T) {
-	code, _, errOut := exec(t, "not-a-token", "register")
+	dir := t.TempDir()
+	stub := &stubRegistrar{result: successResult()}
+	defer stubRegistration(t, stub)()
+
+	code, _, errOut := exec(t, "not-a-token", "register", "--uuid", "x", "--dir", dir)
 	if code != exitError {
 		t.Fatalf("exit = %d, want %d", code, exitError)
 	}
 	if !strings.Contains(errOut, "invalid node token") {
 		t.Errorf("unexpected error %q", errOut)
+	}
+	if stub.calls != 0 {
+		t.Error("registrar was called with an invalid token")
+	}
+}
+
+func TestRegisterRequiresUUID(t *testing.T) {
+	code, _, errOut := exec(t, tokenPayload(), "register", "--dir", t.TempDir())
+	if code != exitUsage {
+		t.Fatalf("exit = %d, want %d", code, exitUsage)
+	}
+	if !strings.Contains(errOut, "--uuid is required") {
+		t.Errorf("unexpected error %q", errOut)
+	}
+}
+
+func TestRegisterPropagatesAPIError(t *testing.T) {
+	dir := t.TempDir()
+	stub := &stubRegistrar{err: errors.New("cloudflare api: http 409")}
+	defer stubRegistration(t, stub)()
+
+	code, _, errOut := exec(t, tokenPayload(), "register", "--uuid", "x", "--dir", dir)
+	if code != exitError {
+		t.Fatalf("exit = %d, want %d", code, exitError)
+	}
+	if !strings.Contains(errOut, "409") {
+		t.Errorf("unexpected error %q", errOut)
+	}
+}
+
+func TestRegisterFromTokenFile(t *testing.T) {
+	dir := t.TempDir()
+	tokenPath := filepath.Join(dir, "token.txt")
+	if err := os.WriteFile(tokenPath, []byte(tokenPayload()+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	stub := &stubRegistrar{result: successResult()}
+	defer stubRegistration(t, stub)()
+
+	code, _, errOut := exec(t, "", "register", "--uuid", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+		"--dir", dir, "--token-file", tokenPath)
+	if code != exitOK {
+		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut)
+	}
+	if stub.token == nil || stub.token.AccountTag != "0123456789abcdef0123456789abcdef" {
+		t.Errorf("token was not parsed from the file")
 	}
 }
 
@@ -146,41 +288,6 @@ func TestDaemonFailsWithoutDevice(t *testing.T) {
 	}
 }
 
-// stubDevice satisfies tun.Device without touching the system.
-type stubDevice struct{ name string }
-
-func (d *stubDevice) Name() string             { return d.name }
-func (d *stubDevice) MTU() int                 { return 1280 }
-func (d *stubDevice) Read([]byte) (int, error) { return 0, io.EOF }
-func (d *stubDevice) Write([]byte) error       { return nil }
-func (d *stubDevice) Close() error             { return nil }
-
-// stubDialer never connects; Maintain is stubbed in the tests anyway.
-type stubDialer struct{}
-
-func (d *stubDialer) Dial(context.Context) (tunnel.Conn, error) {
-	return nil, errors.New("no network in tests")
-}
-
-// stubPlatform replaces the platform seams and returns a restore function.
-func stubPlatform(t *testing.T) func() {
-	t.Helper()
-
-	origDevice, origDialer, origMaintain := newDevice, newDialer, maintain
-
-	newDevice = func(_, _, ifName string, _ int) (tun.Device, error) {
-		return &stubDevice{name: ifName}, nil
-	}
-	newDialer = func(tunnel.Endpoint) (tunnel.Dialer, error) {
-		return &stubDialer{}, nil
-	}
-	maintain = func(context.Context, tunnel.Config) error { return nil }
-
-	return func() {
-		newDevice, newDialer, maintain = origDevice, origDialer, origMaintain
-	}
-}
-
 func TestServiceStatusEmpty(t *testing.T) {
 	code, out, _ := exec(t, "", "service", "status", "--dir", t.TempDir())
 	if code != exitOK {
@@ -214,16 +321,55 @@ func TestServiceStatusListsNodes(t *testing.T) {
 	}
 }
 
-func TestServiceActionNotImplemented(t *testing.T) {
-	code, _, errOut := exec(t, "", "service", "start", "--dir", t.TempDir())
-	if code != exitNotReady {
-		t.Fatalf("exit = %d, want %d", code, exitNotReady)
+func TestServiceStartWithoutNodes(t *testing.T) {
+	code, out, _ := exec(t, "", "service", "start", "--dir", t.TempDir())
+	if code != exitOK {
+		t.Fatalf("exit = %d, want %d", code, exitOK)
 	}
-	if !strings.Contains(errOut, "phase 2") {
+	if !strings.Contains(out, "no nodes configured") {
+		t.Errorf("stdout = %q", out)
+	}
+}
+
+func TestServiceUnknownAction(t *testing.T) {
+	code, _, errOut := exec(t, "", "service", "wat", "--dir", t.TempDir())
+	if code != exitUsage {
+		t.Fatalf("exit = %d, want %d", code, exitUsage)
+	}
+	if !strings.Contains(errOut, "unknown service action") {
 		t.Errorf("unexpected error %q", errOut)
 	}
 }
 
-func TestMain(m *testing.M) {
-	os.Exit(m.Run())
+// stubDevice satisfies tun.Device without touching the system.
+type stubDevice struct{ name string }
+
+func (d *stubDevice) Name() string             { return d.name }
+func (d *stubDevice) MTU() int                 { return 1280 }
+func (d *stubDevice) Read([]byte) (int, error) { return 0, io.EOF }
+func (d *stubDevice) Write([]byte) error       { return nil }
+func (d *stubDevice) Close() error             { return nil }
+
+type stubDialer struct{}
+
+func (d *stubDialer) Dial(context.Context) (tunnel.Conn, error) {
+	return nil, errors.New("no network in tests")
+}
+
+func stubPlatform(t *testing.T) func() {
+	t.Helper()
+
+	origDevice, origDialer, origMaintain := newDevice, newDialer, maintain
+
+	newDevice = func(_, _, ifName string, _ int) (tun.Device, error) {
+		return &stubDevice{name: ifName}, nil
+	}
+	newDialer = func(tunnel.Endpoint) (tunnel.Dialer, error) {
+		return &stubDialer{}, nil
+	}
+	maintain = func(context.Context, tunnel.Config) error { return nil }
+
+	return func() {
+		newDevice, newDialer, maintain = origDevice, origDialer, origMaintain
+	}
 }

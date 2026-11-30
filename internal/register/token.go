@@ -23,6 +23,10 @@ type NodeToken struct {
 	AccountTag   string
 	TunnelID     string
 	TunnelSecret string
+
+	// raw is kept to forward the exact token to the API. It is unexported so
+	// it can never be printed by accident when the struct is serialized.
+	raw string
 }
 
 // ParseToken decodes the base64 JSON token from the Cloudflare dashboard.
@@ -49,6 +53,7 @@ func ParseToken(raw string) (*NodeToken, error) {
 	if token.AccountTag == "" || token.TunnelID == "" || token.TunnelSecret == "" {
 		return nil, fmt.Errorf("%w: need %d keys", ErrInvalidToken, expectedTokenFields)
 	}
+	token.raw = raw
 
 	return token, nil
 }

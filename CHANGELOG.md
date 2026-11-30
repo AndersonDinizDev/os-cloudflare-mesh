@@ -26,6 +26,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   silent drop of packets a router cannot forward (TTL/Hop Limit <= 1).
 - `daemon` subcommand now runs the tunnel: creates the device, writes the PID
   file, handles SIGTERM/SIGINT and returns cleanly.
+- `register` subcommand enrolls the node against the Cloudflare API, generates
+  the ECDSA identity, writes the node configuration with mode 0600 and never
+  persists the node token.
+- `service start|stop|restart` spawns one daemon per node through `daemon(8)`,
+  with start/stop timeouts and SIGKILL fallback.
+- Configd action `register` receives the token by file, never as an argument.
 - Unit tests covering token parsing, configuration, service helpers, TUN name
   derivation, TLS pinning, endpoint selection, packet filtering and the
   reconnect loop.
@@ -34,6 +40,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Notes
 
-- `register` validates the token and exits with code 3; the Cloudflare API
-  call and `service start/stop` are phase 2.
 - `PLUGIN_DEPENDS` stays commented until the `net/cloudflare-mesh` port exists.
+- Node keys live in the node configuration file (`0600`, root). A separate
+  encrypted vault was dropped: the master key would sit beside the data with
+  the same permissions, so it would not raise the bar.
