@@ -1,0 +1,24 @@
+<acl>
+    <page-vpn-cloudflaremesh>
+        <name>VPN: Cloudflare Mesh</name>
+        <patterns>
+            <pattern>ui/cloudflaremesh/*</pattern>
+            <pattern>api/cloudflaremesh/status/*</pattern>
+        </patterns>
+    </page-vpn-cloudflaremesh>
+    <page-vpn-cloudflaremesh-admin>
+        <name>VPN: Cloudflare Mesh: Administration</name>
+        <patterns>
+            <pattern>api/cloudflaremesh/settings/*</pattern>
+            <pattern>api/cloudflaremesh/service/*</pattern>
+            <pattern>api/cloudflaremesh/register/*</pattern>
+        </patterns>
+    </page-vpn-cloudflaremesh-admin>
+    <page-vpn-cloudflaremesh-log>
+        <name>VPN: Cloudflare Mesh: Log File</name>
+        <patterns>
+            <pattern>ui/diagnostics/log/core/cloudflaremesh</pattern>
+            <pattern>api/diagnostics/log/core/cloudflaremesh/*</pattern>
+        </patterns>
+    </page-vpn-cloudflaremesh-log>
+</acl>

@@ -1,0 +1,10 @@
+OPNsense plugin that connects the firewall to a Cloudflare Mesh network as a
+node, using MASQUE/QUIC (Connect-IP).
+
+Each configured node creates an assignable TUN interface (cfm0, cfm1, ...).
+Routing, gateways, policy routing, NAT and firewall rules are handled by
+OPNsense exactly as with any other VPN interface.
+
+Requires the cfmesh daemon, provided by the net/cloudflare-mesh FreeBSD port.
+
+WWW: https://github.com/AndersonDinizDev/os-cloudflare-mesh

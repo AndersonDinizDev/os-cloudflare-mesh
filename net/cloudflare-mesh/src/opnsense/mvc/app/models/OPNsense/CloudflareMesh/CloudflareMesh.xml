@@ -1,0 +1,32 @@
+<model>
+    <mount>//OPNsense/CloudflareMesh</mount>
+    <version>0.1.0</version>
+    <description>Cloudflare Mesh node settings</description>
+    <items>
+        <general>
+            <enabled type="BooleanField">
+                <Default>0</Default>
+                <Required>Y</Required>
+            </enabled>
+        </general>
+        <nodes>
+            <node type="ArrayField">
+                <enabled type="BooleanField">
+                    <Default>1</Default>
+                    <Required>Y</Required>
+                </enabled>
+                <name type="TextField">
+                    <Required>Y</Required>
+                    <Mask>/^[a-zA-Z0-9._-]{1,32}$/</Mask>
+                    <ValidationMessage>Use letters, digits, dots, underscores or hyphens (max 32).</ValidationMessage>
+                </name>
+                <description type="TextField"/>
+                <mtu type="IntegerField">
+                    <Default>1280</Default>
+                    <MinimumValue>1280</MinimumValue>
+                    <MaximumValue>1500</MaximumValue>
+                </mtu>
+            </node>
+        </nodes>
+    </items>
+</model>

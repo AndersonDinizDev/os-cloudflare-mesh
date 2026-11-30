@@ -1,0 +1,87 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: go (build, vet, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false  # no go.sum yet; enable once dependencies exist
+
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "Files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./... -race -coverprofile=coverage.out
+
+      - name: coverage summary
+        run: go tool cover -func=coverage.out | tail -n 1
+
+  lint:
+    name: golangci-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false  # no go.sum yet; enable once dependencies exist
+      - uses: golangci/golangci-lint-action@v6
+        with:
+          version: latest
+
+  php:
+    name: php syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: php -l
+        run: |
+          find net -name '*.php' -print0 | xargs -0 -n1 -- php -l
+
+  layout:
+    name: plugin layout
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: required files
+        run: |
+          set -e
+          for f in \
+            Mk/plugins.mk \
+            net/cloudflare-mesh/Makefile \
+            net/cloudflare-mesh/pkg-descr \
+            net/cloudflare-mesh/src/etc/inc/plugins.inc.d/cloudflaremesh.inc \
+            net/cloudflare-mesh/src/opnsense/service/conf/actions.d/actions_cloudflaremesh.conf \
+            net/cloudflare-mesh/src/opnsense/service/templates/OPNsense/CloudflareMesh/+TARGETS \
+            net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/CloudflareMesh.xml \
+            net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/ACL/ACL.xml \
+            net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/Menu/Menu.xml; do
+            test -f "$f" || { echo "missing: $f"; exit 1; }
+          done

@@ -1,0 +1,8 @@
+<menu>
+    <VPN>
+        <CloudflareMesh VisibleName="Cloudflare Mesh" cssClass="fa fa-cloud fa-fw" order="260">
+            <Settings order="10" url="/ui/cloudflaremesh/"/>
+            <Log VisibleName="Log File" order="20" url="/ui/diagnostics/log/core/cloudflaremesh"/>
+        </CloudflareMesh>
+    </VPN>
+</menu>

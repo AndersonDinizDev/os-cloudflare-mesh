@@ -1,0 +1,26 @@
+# Build artifacts
+cfmesh
+/cfmesh-*
+dist/
+*.txz
+*.pkg
+*.deb
+
+# Go
+/go/
+/vendor/
+coverage.out
+coverage.html
+
+# Editors / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Secrets and local state (never commit)
+*.token
+secrets.json
+
+# Local planning document (kept out of the public repository)
+PLANO.md
