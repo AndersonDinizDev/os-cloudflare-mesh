@@ -20,7 +20,7 @@ func writeNode(t *testing.T, dir string) *config.Node {
 		},
 	}
 	if err := node.Save(dir); err != nil {
-		t.Fatalf("Save() error = %v", err)
+		t.Fatalf("config.Node.Save(%q) error = %v, want nil", dir, err)
 	}
 	return node
 }
@@ -31,23 +31,23 @@ func TestListNodes(t *testing.T) {
 
 	nodes, err := ListNodes(dir)
 	if err != nil {
-		t.Fatalf("ListNodes() error = %v", err)
+		t.Fatalf("ListNodes(%q) error = %v, want nil", dir, err)
 	}
 	if len(nodes) != 1 {
 		t.Fatalf("ListNodes() returned %d nodes, want 1", len(nodes))
 	}
 	if nodes[0].UUID != "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" {
-		t.Errorf("unexpected UUID %q", nodes[0].UUID)
+		t.Errorf("nodes[0].UUID = %q, want %q", nodes[0].UUID, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
 	}
 }
 
 func TestListNodesMissingDir(t *testing.T) {
 	nodes, err := ListNodes(filepath.Join(t.TempDir(), "does-not-exist"))
 	if err != nil {
-		t.Fatalf("ListNodes() error = %v", err)
+		t.Fatalf("ListNodes(missing dir) error = %v, want nil", err)
 	}
 	if len(nodes) != 0 {
-		t.Fatalf("expected no nodes, got %d", len(nodes))
+		t.Fatalf("ListNodes(missing dir) = %d nodes, want 0", len(nodes))
 	}
 }
 

@@ -37,23 +37,23 @@ func TestSendReportsState(t *testing.T) {
 		PacketsReceived: 20,
 	})
 	if err != nil {
-		t.Fatalf("Send() error = %v", err)
+		t.Fatalf("Client.Send() error = %v, want nil", err)
 	}
 
-	if gotPath != "/v0/accounts/0123456789abcdef/reg/01a23892-51f6/devicestate" {
-		t.Errorf("path = %q", gotPath)
+	if wantPath := "/v0/accounts/0123456789abcdef/reg/01a23892-51f6/devicestate"; gotPath != wantPath {
+		t.Errorf("request path = %q, want %q", gotPath, wantPath)
 	}
 	if gotAuth != "Bearer device-token" {
-		t.Errorf("Authorization = %q", gotAuth)
+		t.Errorf("Authorization = %q, want %q", gotAuth, "Bearer device-token")
 	}
 	if gotBody["status"] != "Connected" || gotBody["reg_id"] != "01a23892-51f6" {
-		t.Errorf("body = %v", gotBody)
+		t.Errorf("body status/reg_id = %v/%v, want %q/%q", gotBody["status"], gotBody["reg_id"], "Connected", "01a23892-51f6")
 	}
 	if gotBody["client_version"] != version.Agent || gotBody["tunnel_type"] != "masque" {
-		t.Errorf("body = %v", gotBody)
+		t.Errorf("body client_version/tunnel_type = %v/%v, want %q/%q", gotBody["client_version"], gotBody["tunnel_type"], version.Agent, "masque")
 	}
 	if gotBody["handshake_latency_ms"] != float64(12) {
-		t.Errorf("handshake_latency_ms = %v", gotBody["handshake_latency_ms"])
+		t.Errorf("body handshake_latency_ms = %v, want %v", gotBody["handshake_latency_ms"], float64(12))
 	}
 }
 

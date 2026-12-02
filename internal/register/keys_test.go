@@ -9,12 +9,12 @@ import (
 func TestGenerateKeyPair(t *testing.T) {
 	pair, err := GenerateKeyPair()
 	if err != nil {
-		t.Fatalf("GenerateKeyPair() error = %v", err)
+		t.Fatalf("GenerateKeyPair() error = %v, want nil", err)
 	}
 
 	parsed, err := x509.ParsePKCS8PrivateKey(pair.PrivateKeyPKCS8)
 	if err != nil {
-		t.Fatalf("parse private key: %v", err)
+		t.Fatalf("x509.ParsePKCS8PrivateKey() error = %v, want nil", err)
 	}
 	key, ok := parsed.(*ecdsa.PrivateKey)
 	if !ok {
@@ -26,27 +26,27 @@ func TestGenerateKeyPair(t *testing.T) {
 
 	pub, err := x509.ParsePKIXPublicKey(pair.PublicKeySPKI)
 	if err != nil {
-		t.Fatalf("parse public key: %v", err)
+		t.Fatalf("x509.ParsePKIXPublicKey() error = %v, want nil", err)
 	}
 	if !key.PublicKey.Equal(pub) {
-		t.Error("public key does not match the private key")
+		t.Error("parsed public key differs from the private key pair, want them equal")
 	}
 
 	cert, err := x509.ParseCertificate(pair.CertificateDER)
 	if err != nil {
-		t.Fatalf("parse certificate: %v", err)
+		t.Fatalf("x509.ParseCertificate() error = %v, want nil", err)
 	}
 	if cert.Subject.CommonName != certificateCN {
 		t.Errorf("CN = %q, want %q", cert.Subject.CommonName, certificateCN)
 	}
 	if !key.PublicKey.Equal(cert.PublicKey) {
-		t.Error("certificate does not carry the generated public key")
+		t.Error("certificate public key differs from the generated key, want them equal")
 	}
 	if err := cert.CheckSignature(cert.SignatureAlgorithm, cert.RawTBSCertificate, cert.Signature); err != nil {
-		t.Errorf("certificate signature is not valid: %v", err)
+		t.Errorf("cert.CheckSignature() = %v, want nil", err)
 	}
 	if cert.NotAfter.Before(cert.NotBefore) {
-		t.Error("certificate validity is inverted")
+		t.Error("certificate NotAfter is before NotBefore, want a valid window")
 	}
 }
 

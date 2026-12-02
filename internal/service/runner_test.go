@@ -93,7 +93,7 @@ func TestRunnerStartBuildsDaemonCommand(t *testing.T) {
 	node := newTestNode(t, dir)
 
 	if err := r.Start(node); err != nil {
-		t.Fatalf("Start() error = %v", err)
+		t.Fatalf("Runner.Start(%q) error = %v, want nil", node.UUID, err)
 	}
 
 	if len(fake.commands) != 1 {
@@ -103,7 +103,7 @@ func TestRunnerStartBuildsDaemonCommand(t *testing.T) {
 	want := []string{"/usr/sbin/daemon", "-o", filepath.Join(dir, "log", "cfmesh-"+node.UUID+".log"),
 		"/usr/local/sbin/cfmesh", "daemon", "--config", node.ConfigPath()}
 	if len(got) != len(want) {
-		t.Fatalf("command = %v", got)
+		t.Fatalf("daemon command = %v, want %v", got, want)
 	}
 	for i := range want {
 		if got[i] != want[i] {
@@ -153,14 +153,14 @@ func TestRunnerStop(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := r.Stop(node); err != nil {
-		t.Fatalf("Stop() error = %v", err)
+		t.Fatalf("Runner.Stop(%q) error = %v, want nil", node.UUID, err)
 	}
 
 	if len(fake.signals) != 1 || fake.signals[0] != 4242 {
 		t.Errorf("signals = %v, want one SIGTERM to 4242", fake.signals)
 	}
 	if _, err := os.Stat(node.PIDFile); !errors.Is(err, os.ErrNotExist) {
-		t.Error("PID file was not removed")
+		t.Error("Stop() left the PID file behind, want it removed")
 	}
 }
 
@@ -171,7 +171,7 @@ func TestRunnerStopWhenNotRunning(t *testing.T) {
 	node := newTestNode(t, dir)
 
 	if err := r.Stop(node); err != nil {
-		t.Fatalf("Stop() on a stopped node = %v", err)
+		t.Fatalf("Runner.Stop(%q) on a stopped node = %v, want nil", node.UUID, err)
 	}
 	if len(fake.signals) != 0 {
 		t.Errorf("signals = %v, want none", fake.signals)
@@ -190,7 +190,7 @@ func TestRunnerRestart(t *testing.T) {
 	fake.alive[4242] = false
 
 	if err := r.Restart(node); err != nil {
-		t.Fatalf("Restart() error = %v", err)
+		t.Fatalf("Runner.Restart(%q) error = %v, want nil", node.UUID, err)
 	}
 	if len(fake.commands) != 2 {
 		t.Errorf("commands = %d, want 2", len(fake.commands))
@@ -205,10 +205,10 @@ func TestRunnerStartAll(t *testing.T) {
 
 	summary, err := r.StartAll(dir)
 	if err != nil {
-		t.Fatalf("StartAll() error = %v", err)
+		t.Fatalf("Runner.StartAll(%q) error = %v, want nil", dir, err)
 	}
 	if summary != "started 1/1" {
-		t.Errorf("summary = %q", summary)
+		t.Errorf("Runner.StartAll(%q) summary = %q, want %q", dir, summary, "started 1/1")
 	}
 }
 
@@ -219,9 +219,9 @@ func TestRunnerStartAllEmpty(t *testing.T) {
 
 	summary, err := r.StartAll(dir)
 	if err != nil {
-		t.Fatalf("StartAll() error = %v", err)
+		t.Fatalf("Runner.StartAll(%q) error = %v, want nil", dir, err)
 	}
 	if summary != "no nodes configured" {
-		t.Errorf("summary = %q", summary)
+		t.Errorf("Runner.StartAll(empty dir) summary = %q, want %q", summary, "no nodes configured")
 	}
 }

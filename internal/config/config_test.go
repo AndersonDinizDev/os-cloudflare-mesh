@@ -84,13 +84,13 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	src := testNode()
 
 	if err := src.Save(dir); err != nil {
-		t.Fatalf("Save() error = %v", err)
+		t.Fatalf("config.Node.Save(%q) error = %v, want nil", dir, err)
 	}
 
 	path := filepath.Join(dir, src.UUID+".json")
 	info, err := os.Stat(path)
 	if err != nil {
-		t.Fatalf("stat: %v", err)
+		t.Fatalf("os.Stat(%q) error = %v, want nil", path, err)
 	}
 	if perm := info.Mode().Perm(); perm != FileMode {
 		t.Errorf("file mode = %o, want %o", perm, FileMode)
@@ -98,13 +98,13 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 
 	got, err := Load(path)
 	if err != nil {
-		t.Fatalf("Load() error = %v", err)
+		t.Fatalf("config.Load(%q) error = %v, want nil", path, err)
 	}
 	if got.UUID != src.UUID || got.Registration.ID != src.Registration.ID {
-		t.Errorf("round trip mismatch: %+v", got)
+		t.Errorf("config.Load() = %+v, want UUID %q and Registration.ID %q", got, src.UUID, src.Registration.ID)
 	}
 	if got.MTU != DefaultMTU {
-		t.Errorf("defaults not applied on load: MTU = %d", got.MTU)
+		t.Errorf("config.Load() MTU = %d, want %d", got.MTU, DefaultMTU)
 	}
 }
 

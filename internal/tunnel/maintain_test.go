@@ -150,7 +150,7 @@ func TestMaintainForwardsPacket(t *testing.T) {
 	select {
 	case got := <-conn.written:
 		if !bytes.Equal(got, packet) {
-			t.Fatalf("forwarded packet differs: %x != %x", got, packet)
+			t.Fatalf("forwarded packet = %x, want %x", got, packet)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("packet was not forwarded to the tunnel")
@@ -183,7 +183,7 @@ func TestMaintainDropsUnforwardable(t *testing.T) {
 
 	select {
 	case pkt := <-conn.written:
-		t.Fatalf("unforwardable packet reached the tunnel: %x", pkt)
+		t.Fatalf("tunnel received unforwardable packet %x, want it dropped", pkt)
 	case <-time.After(300 * time.Millisecond):
 	}
 
@@ -194,7 +194,7 @@ func TestMaintainDropsUnforwardable(t *testing.T) {
 	select {
 	case got := <-conn.written:
 		if !bytes.Equal(got, packet) {
-			t.Fatalf("unexpected packet: %x", got)
+			t.Fatalf("forwarded packet = %x, want %x", got, packet)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("pump stopped forwarding after dropping unforwardable packets")
@@ -218,7 +218,7 @@ func TestMaintainWritesInboundPacketToDevice(t *testing.T) {
 	select {
 	case got := <-dev.outbox:
 		if !bytes.Equal(got, packet) {
-			t.Fatalf("inbound packet differs: %x", got)
+			t.Fatalf("device received inbound packet = %x, want %x", got, packet)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("inbound packet was not written to the device")

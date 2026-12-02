@@ -30,7 +30,7 @@ func TestVersion(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitOK)
 	}
 	if !strings.HasPrefix(out, "cfmesh ") {
-		t.Errorf("unexpected output %q", out)
+		t.Errorf("run(version) stdout = %q, want prefix %q", out, "cfmesh ")
 	}
 }
 
@@ -40,7 +40,7 @@ func TestNoArgsShowsUsage(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
 	if !strings.Contains(errOut, "Usage:") {
-		t.Errorf("usage not printed: %q", errOut)
+		t.Errorf("run() stderr = %q, want it to contain %q", errOut, "Usage:")
 	}
 }
 
@@ -50,7 +50,7 @@ func TestUnknownCommand(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
 	if !strings.Contains(errOut, "unknown command") {
-		t.Errorf("unexpected error %q", errOut)
+		t.Errorf("run(nope) stderr = %q, want it to contain %q", errOut, "unknown command")
 	}
 }
 
@@ -119,22 +119,22 @@ func TestRegisterCreatesNode(t *testing.T) {
 		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut)
 	}
 	if !strings.Contains(out, "registered") {
-		t.Errorf("stdout = %q", out)
+		t.Errorf("run(register) stdout = %q, want it to contain %q", out, "registered")
 	}
 	if fake.calls != 1 {
 		t.Fatalf("registrar calls = %d, want 1", fake.calls)
 	}
 	if fake.device.Name != "fw1" {
-		t.Errorf("device name = %q", fake.device.Name)
+		t.Errorf("registered device name = %q, want %q", fake.device.Name, "fw1")
 	}
 	if string(fake.key) != "public-key" {
-		t.Errorf("public key forwarded = %q", fake.key)
+		t.Errorf("forwarded public key = %q, want %q", fake.key, "public-key")
 	}
 
 	path := filepath.Join(dir, uuid+".json")
 	info, err := os.Stat(path)
 	if err != nil {
-		t.Fatalf("node file was not written: %v", err)
+		t.Fatalf("os.Stat(%q) error = %v, want the node file to exist", path, err)
 	}
 	if perm := info.Mode().Perm(); perm != config.FileMode {
 		t.Errorf("file mode = %o, want %o", perm, config.FileMode)
@@ -145,21 +145,21 @@ func TestRegisterCreatesNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(raw), "topsecret") {
-		t.Error("node token leaked into the configuration file")
+		t.Error("saved configuration contains the node token, want it absent")
 	}
 
 	node, err := config.Load(path)
 	if err != nil {
-		t.Fatalf("Load() error = %v", err)
+		t.Fatalf("config.Load(%q) error = %v, want nil", path, err)
 	}
 	if node.Registration.ID != "t.01a22c81-562d-1cbd-a616-1943aebbe640" {
-		t.Errorf("registration id = %q", node.Registration.ID)
+		t.Errorf("Registration.ID = %q, want %q", node.Registration.ID, "t.01a22c81-562d-1cbd-a616-1943aebbe640")
 	}
-	if node.Registration.PrivateKeyDER != base64.StdEncoding.EncodeToString([]byte("private-key")) {
-		t.Errorf("private key was not stored base64 encoded")
+	if wantKey := base64.StdEncoding.EncodeToString([]byte("private-key")); node.Registration.PrivateKeyDER != wantKey {
+		t.Errorf("PrivateKeyDER = %q, want base64 %q", node.Registration.PrivateKeyDER, wantKey)
 	}
 	if !node.Registration.IsConnector {
-		t.Error("is_connector was not persisted")
+		t.Error("Registration.IsConnector = false, want true")
 	}
 }
 
@@ -173,10 +173,10 @@ func TestRegisterInvalidToken(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitError)
 	}
 	if !strings.Contains(errOut, "invalid node token") {
-		t.Errorf("unexpected error %q", errOut)
+		t.Errorf("run(register) stderr = %q, want it to contain %q", errOut, "invalid node token")
 	}
 	if fake.calls != 0 {
-		t.Error("registrar was called with an invalid token")
+		t.Errorf("registrar calls = %d, want 0 for an invalid token", fake.calls)
 	}
 }
 
@@ -186,7 +186,7 @@ func TestRegisterRequiresUUID(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
 	if !strings.Contains(errOut, "--uuid is required") {
-		t.Errorf("unexpected error %q", errOut)
+		t.Errorf("run(register) stderr = %q, want it to contain %q", errOut, "--uuid is required")
 	}
 }
 
@@ -200,7 +200,7 @@ func TestRegisterPropagatesAPIError(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitError)
 	}
 	if !strings.Contains(errOut, "409") {
-		t.Errorf("unexpected error %q", errOut)
+		t.Errorf("run(register) stderr = %q, want it to contain %q", errOut, "409")
 	}
 }
 
@@ -220,7 +220,7 @@ func TestRegisterFromTokenFile(t *testing.T) {
 		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut)
 	}
 	if fake.token == nil || fake.token.AccountTag != "0123456789abcdef0123456789abcdef" {
-		t.Errorf("token was not parsed from the file")
+		t.Errorf("registrar token = %v, want AccountTag %q", fake.token, "0123456789abcdef0123456789abcdef")
 	}
 }
 
@@ -230,7 +230,7 @@ func TestDaemonRequiresConfig(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
 	if !strings.Contains(errOut, "--config is required") {
-		t.Errorf("unexpected error %q", errOut)
+		t.Errorf("run(daemon) stderr = %q, want it to contain %q", errOut, "--config is required")
 	}
 }
 
@@ -256,10 +256,10 @@ func TestDaemonLoadsNode(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitOK)
 	}
 	if !strings.Contains(out, "cfm48879") {
-		t.Errorf("unexpected interface name in %q", out)
+		t.Errorf("run(daemon) stdout = %q, want it to contain %q", out, "cfm48879")
 	}
 	if !strings.Contains(out, "stopped") {
-		t.Errorf("expected a shutdown line, got %q", out)
+		t.Errorf("run(daemon) stdout = %q, want it to contain %q", out, "stopped")
 	}
 }
 
@@ -285,7 +285,7 @@ func TestDaemonFailsWithoutDevice(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitError)
 	}
 	if !strings.Contains(errOut, "no tun here") {
-		t.Errorf("unexpected error %q", errOut)
+		t.Errorf("run(daemon) stderr = %q, want it to contain %q", errOut, "no tun here")
 	}
 }
 
@@ -295,7 +295,7 @@ func TestServiceStatusEmpty(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitOK)
 	}
 	if !strings.Contains(out, "no nodes configured") {
-		t.Errorf("stdout = %q", out)
+		t.Errorf("run(service status) stdout = %q, want it to contain %q", out, "no nodes configured")
 	}
 }
 
@@ -318,7 +318,7 @@ func TestServiceStatusListsNodes(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitOK)
 	}
 	if !strings.Contains(out, "lab") || !strings.Contains(out, "stopped") {
-		t.Errorf("stdout = %q", out)
+		t.Errorf("run(service status) stdout = %q, want it to contain %q and %q", out, "lab", "stopped")
 	}
 }
 
@@ -328,7 +328,7 @@ func TestServiceStartWithoutNodes(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitOK)
 	}
 	if !strings.Contains(out, "no nodes configured") {
-		t.Errorf("stdout = %q", out)
+		t.Errorf("run(service start) stdout = %q, want it to contain %q", out, "no nodes configured")
 	}
 }
 
@@ -338,7 +338,7 @@ func TestServiceUnknownAction(t *testing.T) {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
 	if !strings.Contains(errOut, "unknown service action") {
-		t.Errorf("unexpected error %q", errOut)
+		t.Errorf("run(service wat) stderr = %q, want it to contain %q", errOut, "unknown service action")
 	}
 }
 
