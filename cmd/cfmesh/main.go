@@ -265,6 +265,7 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 		Dialer:       dialer,
 		Device:       device,
 		Stats:        stats,
+		LocalV4:      node.Registration.ClientIPv4,
 		MTU:          node.MTU,
 		InitialDelay: reconnectDelay(node.ReconnectSeconds),
 		Logf: func(format string, args ...any) {

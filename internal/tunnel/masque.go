@@ -211,12 +211,6 @@ func (d *masqueDialer) Dial(ctx context.Context) (Conn, error) {
 		}
 	}
 
-	if probe := probePacket(d.endpoint.LocalV4); probe != nil {
-		if _, err := ipConn.WritePacket(probe); err != nil {
-			log.Printf("tunnel: probe packet: %v", err)
-		}
-	}
-
 	return &session{conn: ipConn, transport: transport, udp: udpConn}, nil
 }
 

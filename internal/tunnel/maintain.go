@@ -35,7 +35,12 @@ func Maintain(ctx context.Context, cfg Config) error {
 		cfg.Logf("tunnel connected")
 		delay = cfg.InitialDelay
 
+		probeCtx, stopProbe := context.WithCancel(ctx)
+		sendProbe(conn, cfg.LocalV4)
+		go probeLoop(probeCtx, conn, cfg.LocalV4, cfg.ProbeInterval)
+
 		err = pump(ctx, &cfg, conn)
+		stopProbe()
 		_ = conn.Close()
 		cfg.Stats.markDisconnected()
 

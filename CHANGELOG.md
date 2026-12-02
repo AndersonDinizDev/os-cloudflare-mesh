@@ -68,6 +68,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   the session carries its first packet, so the daemon sends an ICMP probe to
   the connectivity endpoint right after connecting. Without it the node stayed
   `down` and never received traffic.
+- The probe repeats every 15s, because the edge drops a node connection that
+  carries no packet for about half a minute; without it the node went down
+  again shortly after connecting.
 - The interface MTU is validated instead of silently defaulting to 1280, so a
   misconfigured node fails fast.
 

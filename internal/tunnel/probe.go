@@ -1,11 +1,42 @@
 package tunnel
 
 import (
+	"context"
 	"encoding/binary"
 	"net/netip"
+	"time"
 )
 
 const probeDestination = "162.159.197.4"
+
+func sendProbe(conn Conn, localV4 string) {
+	packet := probePacket(localV4)
+	if packet == nil {
+		return
+	}
+
+	buffer := make([]byte, DatagramHeadroom+len(packet))
+	copy(buffer[DatagramHeadroom:], packet)
+	_, _ = conn.WritePacketBuffer(buffer, DatagramHeadroom, len(packet))
+}
+
+func probeLoop(ctx context.Context, conn Conn, localV4 string, interval time.Duration) {
+	if localV4 == "" {
+		return
+	}
+
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			sendProbe(conn, localV4)
+		}
+	}
+}
 
 func probePacket(localV4 string) []byte {
 	source, err := netip.ParseAddr(localV4)

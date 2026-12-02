@@ -38,6 +38,10 @@ const DatagramHeadroom = 1
 const (
 	DefaultInitialDelay = 5 * time.Second
 	DefaultMaxDelay     = 60 * time.Second
+
+	// DefaultProbeInterval keeps the node connection alive: the edge drops it
+	// when the session carries no packet for about half a minute.
+	DefaultProbeInterval = 15 * time.Second
 )
 
 // Config describes one tunnel to maintain.
@@ -45,6 +49,8 @@ type Config struct {
 	Dialer          Dialer
 	Device          Device
 	Stats           *Stats
+	LocalV4         string
+	ProbeInterval   time.Duration
 	MTU             int
 	InitialDelay    time.Duration
 	MaxDelay        time.Duration
@@ -58,6 +64,9 @@ func (c *Config) applyDefaults() {
 	}
 	if c.MaxDelay <= 0 {
 		c.MaxDelay = DefaultMaxDelay
+	}
+	if c.ProbeInterval <= 0 {
+		c.ProbeInterval = DefaultProbeInterval
 	}
 	if c.Logf == nil {
 		c.Logf = func(string, ...any) {}
