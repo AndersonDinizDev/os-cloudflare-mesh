@@ -38,6 +38,46 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - CI: gofmt, `go vet`, `go test -race`, golangci-lint, `php -l` and a plugin
   layout check.
 
+### Changed
+
+- MASQUE connection now negotiates the `h3` ALPN (required by the edge),
+  binds the UDP socket to the endpoint address family and requests a larger
+  socket buffer.
+- Keepalive follows the Cloudflare One Client (1s instead of 25s) and the
+  default interface MTU is 1300, both measured against the official client.
+- Derived TUN names are de-duplicated when the name is already taken, and
+  interfaces left down by a previous run are reclaimed on start.
+- Enrollment sends name, model, OS release, manufacturer and machine UUID so
+  the Cloudflare panel can show the node instead of blank fields.
+- The daemon reports device state every 30s (`devicestate`), so the panel shows
+  the client version and tunnel counters. The device token needed for that is
+  stored in the node file (`0600`), never logged.
+- The reported `client_version` is the Cloudflare One Client version this
+  daemon is wire-compatible with (`version.Agent`), the same approach used by
+  other OPNsense VPN plugins. Remote diagnostics stay unimplemented.
+- The tunnel exposes counters (bytes, packets, sessions, handshake latency)
+  through `tunnel.Stats`, also used by the state report.
+- The Connect-IP request mirrors the Cloudflare One Client: `http` scheme, `/`
+  path, `pq-enabled`, `cf-client-version` and the node `vnet` header, and the
+  session advertises the node addresses plus the profile include list.
+- Enrollment parses and stores the virtual network and the include list.
+
+### Fixed
+
+- **Cloudflare now records the node connection.** The edge only does it after
+  the session carries its first packet, so the daemon sends an ICMP probe to
+  the connectivity endpoint right after connecting. Without it the node stayed
+  `down` and never received traffic.
+- The interface MTU is validated instead of silently defaulting to 1280, so a
+  misconfigured node fails fast.
+
+### Removed
+
+- Unused `Endpoint.UseIPv6`, `service.ErrNotImplemented` and two unused service
+  status values.
+- HTTP/2 fallback was dropped from scope: the official client does not fall
+  back either (measured with UDP 443 blocked, 02/12/2026).
+
 ### Notes
 
 - `PLUGIN_DEPENDS` stays commented until the `net/cloudflare-mesh` port exists.
