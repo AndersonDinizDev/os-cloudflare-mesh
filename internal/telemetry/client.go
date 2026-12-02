@@ -1,3 +1,4 @@
+// Package telemetry reports tunnel state to the Cloudflare device API.
 package telemetry
 
 import (
@@ -21,6 +22,7 @@ const (
 	tunnelType     = "masque"
 )
 
+// Client posts device state for one registered node.
 type Client struct {
 	BaseURL     string
 	HTTP        *http.Client
@@ -29,6 +31,7 @@ type Client struct {
 	DeviceToken string
 }
 
+// NewClient returns a client for the Cloudflare device API.
 func NewClient(accountTag, deviceID, deviceToken string) *Client {
 	return &Client{
 		BaseURL:     apiBaseURL,
@@ -39,9 +42,9 @@ func NewClient(accountTag, deviceID, deviceToken string) *Client {
 	}
 }
 
+// Report is the tunnel state sent with each telemetry call.
 type Report struct {
 	Connected       bool
-	Mode            string
 	HandshakeMS     int64
 	BytesSent       uint64
 	BytesReceived   uint64
@@ -71,6 +74,7 @@ type tunnelStats struct {
 	BytesRecvd   uint64 `json:"bytes_recvd"`
 }
 
+// Send posts one report. It is a no-op when the client has no credentials.
 func (c *Client) Send(ctx context.Context, report Report) error {
 	if c.DeviceToken == "" || c.DeviceID == "" || c.AccountTag == "" {
 		return nil
@@ -80,16 +84,12 @@ func (c *Client) Send(ctx context.Context, report Report) error {
 	if report.Connected {
 		status = "Connected"
 	}
-	mode := report.Mode
-	if mode == "" {
-		mode = "warp"
-	}
 
 	body := deviceState{
 		Timestamp:          time.Now().UTC().Format(time.RFC3339Nano),
 		AccountID:          c.AccountTag,
 		Status:             status,
-		Mode:               mode,
+		Mode:               "warp",
 		AlwaysOn:           true,
 		RegID:              c.DeviceID,
 		ClientVersion:      version.Agent,
@@ -131,6 +131,7 @@ func (c *Client) Send(ctx context.Context, report Report) error {
 	}
 	defer resp.Body.Close()
 
+	// The body only enriches the error message, so a read failure is ignored.
 	payload, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("telemetry: http %d: %s", resp.StatusCode, strings.TrimSpace(string(payload)))

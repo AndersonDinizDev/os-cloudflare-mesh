@@ -9,6 +9,7 @@ import (
 	"fmt"
 )
 
+// TLS configuration errors returned by TLSConfig.
 var (
 	ErrNoCertificate   = errors.New("tunnel: client certificate is required")
 	ErrNoPrivateKey    = errors.New("tunnel: client private key is required")

@@ -8,25 +8,29 @@ import (
 	"strings"
 )
 
+// Platform and naming errors returned by New.
 var (
 	ErrUnsupported = errors.New("tun: unsupported platform")
 	ErrInvalidName = errors.New("tun: invalid interface name")
 )
 
+// Interface naming limits.
 const (
 	IfNamePrefix = "cfm"
 	MaxIfNameLen = 15
+
+	maxNameAttempts = 10
 )
 
 // Device is one open TUN interface.
 type Device interface {
 	Name() string
-	MTU() int
 	Read(buf []byte) (int, error)
 	Write(pkt []byte) error
 	Close() error
 }
 
+// New opens the TUN interface for one node.
 func New(clientIPv4, clientIPv6, ifName string, mtu int) (Device, error) {
 	if err := validateName(ifName); err != nil {
 		return nil, err
@@ -64,8 +68,8 @@ func validateName(name string) error {
 	return nil
 }
 
-const maxNameAttempts = 10
-
+// uniqueName returns base when it is free, otherwise the first free numeric
+// successor within maxNameAttempts.
 func uniqueName(base string, exists func(string) bool) string {
 	prefix, number, ok := splitName(base)
 	if !ok {

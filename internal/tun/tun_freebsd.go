@@ -5,6 +5,7 @@ package tun
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -48,7 +49,6 @@ func destroyStale() {
 type freebsdDevice struct {
 	fd   *os.File
 	name string
-	mtu  int
 	pool sync.Pool
 }
 
@@ -59,7 +59,7 @@ func newPlatform(clientIPv4, clientIPv6, ifName string, mtu int) (Device, error)
 	}
 	created := strings.TrimSpace(string(out))
 	if created == "" {
-		return nil, fmt.Errorf("ifconfig tun create: empty interface name")
+		return nil, errors.New("ifconfig tun create: empty interface name")
 	}
 
 	fd, err := os.OpenFile("/dev/"+created, os.O_RDWR, 0)
@@ -68,7 +68,7 @@ func newPlatform(clientIPv4, clientIPv6, ifName string, mtu int) (Device, error)
 		return nil, fmt.Errorf("open /dev/%s: %w", created, err)
 	}
 
-	dev := &freebsdDevice{fd: fd, name: created, mtu: mtu}
+	dev := &freebsdDevice{fd: fd, name: created}
 	dev.pool.New = func() any {
 		buf := make([]byte, mtu+afHeaderLen)
 		return &buf
@@ -125,13 +125,13 @@ func parseIPv4(value string) (address, netmask string, err error) {
 	if parseErr != nil {
 		ip = net.ParseIP(value)
 		if ip == nil {
-			return "", "", fmt.Errorf("not an IP address")
+			return "", "", errors.New("not an IP address")
 		}
 		network = &net.IPNet{IP: ip, Mask: net.CIDRMask(32, 32)}
 	}
 	mask := network.Mask
 	if len(mask) != net.IPv4len {
-		return "", "", fmt.Errorf("not an IPv4 prefix")
+		return "", "", errors.New("not an IPv4 prefix")
 	}
 	return ip.String(), net.IP(mask).String(), nil
 }
@@ -141,7 +141,7 @@ func parseIPv6(value string) (address string, prefix int, err error) {
 	if parseErr != nil {
 		ip = net.ParseIP(value)
 		if ip == nil || ip.To4() != nil {
-			return "", 0, fmt.Errorf("not an IPv6 address")
+			return "", 0, errors.New("not an IPv6 address")
 		}
 		return ip.String(), 128, nil
 	}
@@ -150,8 +150,6 @@ func parseIPv6(value string) (address string, prefix int, err error) {
 }
 
 func (d *freebsdDevice) Name() string { return d.name }
-
-func (d *freebsdDevice) MTU() int { return d.mtu }
 
 func (d *freebsdDevice) Read(buf []byte) (int, error) {
 	staging := d.pool.Get().(*[]byte)

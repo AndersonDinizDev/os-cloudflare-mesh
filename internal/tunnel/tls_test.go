@@ -25,12 +25,12 @@ func newTestKeyPair(t *testing.T) testKeyPair {
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
-		t.Fatalf("generate key: %v", err)
+		t.Fatalf("ecdsa.GenerateKey() error = %v, want nil", err)
 	}
 
 	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
 	if err != nil {
-		t.Fatalf("marshal key: %v", err)
+		t.Fatalf("x509.MarshalPKCS8PrivateKey() error = %v, want nil", err)
 	}
 
 	template := &x509.Certificate{
@@ -42,12 +42,12 @@ func newTestKeyPair(t *testing.T) testKeyPair {
 
 	certDER, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {
-		t.Fatalf("create certificate: %v", err)
+		t.Fatalf("x509.CreateCertificate() error = %v, want nil", err)
 	}
 
 	pubDER, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
 	if err != nil {
-		t.Fatalf("marshal public key: %v", err)
+		t.Fatalf("x509.MarshalPKIXPublicKey() error = %v, want nil", err)
 	}
 	pinPEM := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER}))
 
@@ -59,11 +59,11 @@ func TestTLSConfigPinsPeerKey(t *testing.T) {
 
 	cfg, err := TLSConfig(kp.keyDER, kp.cert, kp.pinPEM, "zt-masque.cloudflareclient.com")
 	if err != nil {
-		t.Fatalf("TLSConfig() error = %v", err)
+		t.Fatalf("TLSConfig() error = %v, want nil", err)
 	}
 
 	if cfg.ServerName != "zt-masque.cloudflareclient.com" {
-		t.Errorf("ServerName = %q", cfg.ServerName)
+		t.Errorf("cfg.ServerName = %q, want %q", cfg.ServerName, "zt-masque.cloudflareclient.com")
 	}
 	if len(cfg.NextProtos) != 1 || cfg.NextProtos[0] != alpnH3 {
 		t.Errorf("NextProtos = %v, want [%s]", cfg.NextProtos, alpnH3)
@@ -76,12 +76,12 @@ func TestTLSConfigPinsPeerKey(t *testing.T) {
 	}
 
 	if err := cfg.VerifyPeerCertificate([][]byte{kp.cert}, nil); err != nil {
-		t.Errorf("pin rejected the matching certificate: %v", err)
+		t.Errorf("VerifyPeerCertificate(matching cert) = %v, want nil", err)
 	}
 
 	other := newTestKeyPair(t)
 	if err := cfg.VerifyPeerCertificate([][]byte{other.cert}, nil); !errors.Is(err, ErrPeerKeyMismatch) {
-		t.Errorf("pin accepted a different certificate: %v", err)
+		t.Errorf("VerifyPeerCertificate(other cert) = %v, want ErrPeerKeyMismatch", err)
 	}
 }
 
@@ -90,10 +90,10 @@ func TestTLSConfigAllowsPinningToBeOmitted(t *testing.T) {
 
 	cfg, err := TLSConfig(kp.keyDER, kp.cert, "", "sni")
 	if err != nil {
-		t.Fatalf("TLSConfig() error = %v", err)
+		t.Fatalf("TLSConfig() error = %v, want nil", err)
 	}
 	if cfg.VerifyPeerCertificate != nil {
-		t.Error("VerifyPeerCertificate must stay nil when no pin is supplied")
+		t.Error("cfg.VerifyPeerCertificate = non-nil, want nil without a pin")
 	}
 }
 
@@ -110,12 +110,12 @@ func TestTLSConfigErrors(t *testing.T) {
 		t.Errorf("bad pin: %v, want ErrBadPin", err)
 	}
 	if _, err := TLSConfig([]byte("garbage"), kp.cert, "", "sni"); err == nil {
-		t.Error("garbage key was accepted")
+		t.Error("TLSConfig(garbage key) error = nil, want an error")
 	}
 }
 
 func TestParseECPublicKeyPEMRejectsNonEC(t *testing.T) {
 	if _, err := parseECPublicKeyPEM("-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----"); err == nil {
-		t.Error("non-PKIX content was accepted")
+		t.Error("parseECPublicKeyPEM(non-PKIX) error = nil, want an error")
 	}
 }

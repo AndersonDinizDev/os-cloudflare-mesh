@@ -3,50 +3,60 @@ package service
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/config"
 )
 
-func writeNode(t *testing.T, dir string) *config.Node {
+// newTestNode writes a node configuration to dir and returns it reloaded, so
+// callers exercise the same code path as the daemon.
+func newTestNode(t *testing.T, dir string) *config.Node {
 	t.Helper()
+
 	node := &config.Node{
 		UUID:       "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
 		DeviceName: "test",
+		PIDFile:    filepath.Join(dir, "cfmesh.pid"),
 		Registration: config.Registration{
 			ID:         "t.01",
 			EndpointV4: "162.159.197.2",
 		},
 	}
 	if err := node.Save(dir); err != nil {
-		t.Fatalf("Save() error = %v", err)
+		t.Fatalf("config.Node.Save(%q) error = %v, want nil", dir, err)
 	}
-	return node
+
+	loaded, err := config.Load(filepath.Join(dir, node.UUID+".json"))
+	if err != nil {
+		t.Fatalf("config.Load(%q) error = %v, want nil", node.UUID+".json", err)
+	}
+	return loaded
 }
 
 func TestListNodes(t *testing.T) {
 	dir := t.TempDir()
-	writeNode(t, dir)
+	newTestNode(t, dir)
 
 	nodes, err := ListNodes(dir)
 	if err != nil {
-		t.Fatalf("ListNodes() error = %v", err)
+		t.Fatalf("ListNodes(%q) error = %v, want nil", dir, err)
 	}
 	if len(nodes) != 1 {
 		t.Fatalf("ListNodes() returned %d nodes, want 1", len(nodes))
 	}
 	if nodes[0].UUID != "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" {
-		t.Errorf("unexpected UUID %q", nodes[0].UUID)
+		t.Errorf("nodes[0].UUID = %q, want %q", nodes[0].UUID, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
 	}
 }
 
 func TestListNodesMissingDir(t *testing.T) {
 	nodes, err := ListNodes(filepath.Join(t.TempDir(), "does-not-exist"))
 	if err != nil {
-		t.Fatalf("ListNodes() error = %v", err)
+		t.Fatalf("ListNodes(missing dir) error = %v, want nil", err)
 	}
 	if len(nodes) != 0 {
-		t.Fatalf("expected no nodes, got %d", len(nodes))
+		t.Fatalf("ListNodes(missing dir) = %d nodes, want 0", len(nodes))
 	}
 }
 
@@ -83,7 +93,7 @@ func TestNodeStatusStopped(t *testing.T) {
 func TestNodeStatusRunningUsesOwnPID(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "self.pid")
-	if err := os.WriteFile(path, []byte(itoa(os.Getpid())), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,18 +101,4 @@ func TestNodeStatusRunningUsesOwnPID(t *testing.T) {
 	if got := NodeStatus(node); got != StatusRunning {
 		t.Errorf("NodeStatus() = %q, want %q", got, StatusRunning)
 	}
-}
-
-func itoa(v int) string {
-	if v == 0 {
-		return "0"
-	}
-	var buf [20]byte
-	i := len(buf)
-	for v > 0 {
-		i--
-		buf[i] = byte('0' + v%10)
-		v /= 10
-	}
-	return string(buf[i:])
 }

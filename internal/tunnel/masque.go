@@ -21,7 +21,9 @@ import (
 const (
 	// ZeroTrustSNI is the server name used by Zero Trust registrations.
 	ZeroTrustSNI = "zt-masque.cloudflareclient.com"
-	DefaultPort  = 443
+
+	// DefaultPort is the MASQUE edge port when the registration lists none.
+	DefaultPort = 443
 
 	// ConnectURI must not contain template variables: only full-tunnel mode is
 	// supported by connect-ip-go.
@@ -47,8 +49,13 @@ type Endpoint struct {
 	LocalV6        string
 	VirtualNetwork string
 	IncludeRoutes  []string
+
+	// Logf receives non-fatal dial warnings. A nil Logf reports through the
+	// standard logger.
+	Logf func(format string, args ...any)
 }
 
+// Addr resolves the edge address, preferring IPv4 and falling back to IPv6.
 func (e Endpoint) Addr() (*net.UDPAddr, error) {
 	host := e.HostV4
 	if host == "" {
@@ -141,8 +148,10 @@ func (e Endpoint) sni() string {
 type masqueDialer struct {
 	endpoint Endpoint
 	tlsConf  *tls.Config
+	logf     func(format string, args ...any)
 }
 
+// NewMasqueDialer validates the endpoint and identity, then returns a dialer.
 func NewMasqueDialer(endpoint Endpoint) (Dialer, error) {
 	if _, err := endpoint.Addr(); err != nil {
 		return nil, err
@@ -153,7 +162,12 @@ func NewMasqueDialer(endpoint Endpoint) (Dialer, error) {
 		return nil, err
 	}
 
-	return &masqueDialer{endpoint: endpoint, tlsConf: tlsConf}, nil
+	logf := endpoint.Logf
+	if logf == nil {
+		logf = log.Printf
+	}
+
+	return &masqueDialer{endpoint: endpoint, tlsConf: tlsConf, logf: logf}, nil
 }
 
 func (d *masqueDialer) Dial(ctx context.Context) (Conn, error) {
@@ -207,7 +221,7 @@ func (d *masqueDialer) Dial(ctx context.Context) (Conn, error) {
 	routes := d.endpoint.localRoutes()
 	if len(routes) > 0 {
 		if err := ipConn.AdvertiseRoute(ctx, routes); err != nil {
-			log.Printf("tunnel: advertise route: %v", err)
+			d.logf("tunnel: advertise route: %v", err)
 		}
 	}
 

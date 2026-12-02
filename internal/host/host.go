@@ -1,5 +1,7 @@
+// Package host reads the hardware and OS identifiers reported at enrollment.
 package host
 
+// Info is the device identity sent to Cloudflare when a node registers.
 type Info struct {
 	Model        string
 	OSVersion    string

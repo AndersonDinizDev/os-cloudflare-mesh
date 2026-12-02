@@ -30,6 +30,7 @@ type APIError struct {
 	Messages []string
 }
 
+// Error implements the error interface.
 func (e *APIError) Error() string {
 	if len(e.Messages) == 0 {
 		return fmt.Sprintf("cloudflare api: http %d", e.Status)
@@ -69,6 +70,7 @@ func NewClient() *Client {
 	}
 }
 
+// DeviceInfo is the hardware identity sent with the enrollment request.
 type DeviceInfo struct {
 	Name         string
 	Model        string

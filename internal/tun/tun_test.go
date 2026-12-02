@@ -2,21 +2,25 @@ package tun
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
 
 func TestIfNameDeterministic(t *testing.T) {
-	cases := map[string]string{
-		"11111111-2222-3333-4444-5555555555a1": "cfm21921",
-		"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee": "cfm61166",
-		"00000000-0000-0000-0000-000000000000": "cfm0",
-		"short":                                "cfm0",
+	cases := []struct {
+		uuid string
+		want string
+	}{
+		{"11111111-2222-3333-4444-5555555555a1", "cfm21921"},
+		{"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "cfm61166"},
+		{"00000000-0000-0000-0000-000000000000", "cfm0"},
+		{"short", "cfm0"},
 	}
 
-	for uuid, want := range cases {
-		if got := IfName(uuid); got != want {
-			t.Errorf("IfName(%q) = %q, want %q", uuid, got, want)
+	for _, tc := range cases {
+		if got := IfName(tc.uuid); got != tc.want {
+			t.Errorf("IfName(%q) = %q, want %q", tc.uuid, got, tc.want)
 		}
 	}
 }
@@ -27,13 +31,13 @@ func TestIfNameStableAndShort(t *testing.T) {
 	first := IfName(uuid)
 	second := IfName(uuid)
 	if first != second {
-		t.Fatalf("IfName is not deterministic: %q != %q", first, second)
+		t.Fatalf("IfName(%q) = %q then %q, want both equal", uuid, first, second)
 	}
 	if len(first) > MaxIfNameLen {
-		t.Fatalf("IfName %q exceeds %d characters", first, MaxIfNameLen)
+		t.Fatalf("len(IfName(%q)) = %d, want <= %d", uuid, len(first), MaxIfNameLen)
 	}
 	if !strings.HasPrefix(first, IfNamePrefix) {
-		t.Fatalf("IfName %q must start with %q", first, IfNamePrefix)
+		t.Fatalf("IfName(%q) = %q, want prefix %q", uuid, first, IfNamePrefix)
 	}
 }
 
@@ -41,7 +45,7 @@ func TestValidateName(t *testing.T) {
 	valid := []string{"cfm0", "cfm65535", "cw_1"}
 	for _, name := range valid {
 		if err := validateName(name); err != nil {
-			t.Errorf("validateName(%q) error = %v", name, err)
+			t.Errorf("validateName(%q) error = %v, want nil", name, err)
 		}
 	}
 
@@ -103,7 +107,7 @@ func TestNewRejectsBadInput(t *testing.T) {
 		t.Errorf("New() with invalid name: error = %v, want ErrInvalidName", err)
 	}
 	if _, err := New("", "", "cfm1", 0); err == nil {
-		t.Error("New() with MTU 0 returned no error")
+		t.Error("New(mtu 0) error = nil, want an error")
 	}
 }
 
@@ -113,4 +117,9 @@ func TestNewOnThisPlatform(t *testing.T) {
 	if _, err := New("100.96.0.2/32", "", "cfm99999", 1280); err == nil {
 		t.Skip("platform created a real interface; skipping")
 	}
+}
+
+func ExampleIfName() {
+	fmt.Println(IfName("11111111-2222-3333-4444-5555555555a1"))
+	// Output: cfm21921
 }

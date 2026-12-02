@@ -11,20 +11,30 @@ import (
 )
 
 const (
-	BaseDir  = "/usr/local/etc/cloudflaremesh"
+	// BaseDir is the root directory for node configuration.
+	BaseDir = "/usr/local/etc/cloudflaremesh"
+
+	// NodesDir holds one JSON file per node.
 	NodesDir = BaseDir + "/nodes"
-	RunDir   = "/var/run"
 
+	// RunDir holds the daemon PID files.
+	RunDir = "/var/run"
+
+	// FileMode is the permission bits of a saved node configuration.
 	FileMode os.FileMode = 0o600
-	DirMode  os.FileMode = 0o700
 
+	// DirMode is the permission bits of the nodes directory.
+	DirMode os.FileMode = 0o700
+
+	// DefaultMTU is the interface MTU used when a node does not set one.
 	DefaultMTU = 1300
 )
 
+// Validation errors returned by Validate.
 var (
-	ErrNoUUID      = errors.New("config: uuid is required")
-	ErrNoRegistrat = errors.New("config: registration state is missing")
-	ErrNoEndpoint  = errors.New("config: registration has no endpoint")
+	ErrNoUUID         = errors.New("config: uuid is required")
+	ErrNoRegistration = errors.New("config: registration state is missing")
+	ErrNoEndpoint     = errors.New("config: registration has no endpoint")
 )
 
 // Registration is the state obtained at enrollment.
@@ -54,14 +64,11 @@ type Node struct {
 	DeviceName       string       `json:"device_name"`
 	MTU              int          `json:"mtu"`
 	ReconnectSeconds int          `json:"reconnect_delay_seconds"`
-	AlwaysReconnect  bool         `json:"always_reconnect"`
 	PIDFile          string       `json:"pid_file"`
 	Registration     Registration `json:"registration"`
 
 	path string
 }
-
-func (n *Node) Path() string { return n.path }
 
 // ConfigPath returns the file this node is read from.
 func (n *Node) ConfigPath() string {
@@ -71,12 +78,13 @@ func (n *Node) ConfigPath() string {
 	return PathFor(n.UUID)
 }
 
+// Validate reports whether the node has the fields the daemon needs.
 func (n *Node) Validate() error {
 	if n.UUID == "" {
 		return ErrNoUUID
 	}
 	if n.Registration.ID == "" {
-		return ErrNoRegistrat
+		return ErrNoRegistration
 	}
 	if n.Registration.EndpointV4 == "" && n.Registration.EndpointV6 == "" {
 		return ErrNoEndpoint
@@ -84,6 +92,7 @@ func (n *Node) Validate() error {
 	return nil
 }
 
+// ApplyDefaults fills the optional fields with their production defaults.
 func (n *Node) ApplyDefaults() {
 	if n.MTU == 0 {
 		n.MTU = DefaultMTU
@@ -96,6 +105,7 @@ func (n *Node) ApplyDefaults() {
 	}
 }
 
+// PathFor returns the configuration file path for a node UUID.
 func PathFor(uuid string) string {
 	return filepath.Join(NodesDir, uuid+".json")
 }
@@ -148,15 +158,15 @@ func (n *Node) Save(dir string) error {
 	defer os.Remove(tmpName)
 
 	if err := tmp.Chmod(FileMode); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return err
 	}
 	if _, err := tmp.Write(append(data, '\n')); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return err
 	}
 	if err := tmp.Sync(); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return err
 	}
 	if err := tmp.Close(); err != nil {

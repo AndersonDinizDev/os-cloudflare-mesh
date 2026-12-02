@@ -120,39 +120,18 @@ func (r *Runner) Stop(node *config.Node) error {
 	return nil
 }
 
-// Restart stops and starts one node.
-func (r *Runner) Restart(node *config.Node) error {
-	if err := r.Stop(node); err != nil {
-		return err
-	}
-	return r.Start(node)
-}
-
 // StartAll starts every node in dir and joins the reported results.
 func (r *Runner) StartAll(dir string) (string, error) {
-	nodes, err := ListNodes(dir)
-	if err != nil {
-		return "", err
-	}
-	if len(nodes) == 0 {
-		return "no nodes configured", nil
-	}
-
-	var failures []string
-	for _, node := range nodes {
-		if err := r.Start(node); err != nil {
-			failures = append(failures, err.Error())
-		}
-	}
-
-	if len(failures) > 0 {
-		return fmt.Sprintf("started %d/%d", len(nodes)-len(failures), len(nodes)), errors.New(strings.Join(failures, "; "))
-	}
-	return fmt.Sprintf("started %d/%d", len(nodes), len(nodes)), nil
+	return r.applyAll(dir, "started", r.Start)
 }
 
-// StopAll stops every node in dir.
+// StopAll stops every node in dir and joins the reported results.
 func (r *Runner) StopAll(dir string) (string, error) {
+	return r.applyAll(dir, "stopped", r.Stop)
+}
+
+// applyAll runs action for every node and summarises the outcome.
+func (r *Runner) applyAll(dir, verb string, action func(*config.Node) error) (string, error) {
 	nodes, err := ListNodes(dir)
 	if err != nil {
 		return "", err
@@ -163,13 +142,14 @@ func (r *Runner) StopAll(dir string) (string, error) {
 
 	var failures []string
 	for _, node := range nodes {
-		if err := r.Stop(node); err != nil {
+		if err := action(node); err != nil {
 			failures = append(failures, err.Error())
 		}
 	}
 
+	summary := fmt.Sprintf("%s %d/%d", verb, len(nodes)-len(failures), len(nodes))
 	if len(failures) > 0 {
-		return fmt.Sprintf("stopped %d/%d", len(nodes)-len(failures), len(nodes)), errors.New(strings.Join(failures, "; "))
+		return summary, errors.New(strings.Join(failures, "; "))
 	}
-	return fmt.Sprintf("stopped %d/%d", len(nodes), len(nodes)), nil
+	return summary, nil
 }

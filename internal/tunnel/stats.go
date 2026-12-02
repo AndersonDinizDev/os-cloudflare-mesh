@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+// Stats holds the counters reported to telemetry. All methods are safe for
+// concurrent use and tolerate a nil receiver.
 type Stats struct {
 	connected  atomic.Bool
 	since      atomic.Int64
@@ -17,6 +19,7 @@ type Stats struct {
 	packetsOut atomic.Uint64
 }
 
+// Snapshot is a consistent copy of the counters at one point in time.
 type Snapshot struct {
 	Connected     bool
 	Since         time.Time
@@ -29,6 +32,7 @@ type Snapshot struct {
 	PacketsOut    uint64
 }
 
+// Snapshot returns the current counters.
 func (s *Stats) Snapshot() Snapshot {
 	if s == nil {
 		return Snapshot{}

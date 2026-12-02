@@ -38,7 +38,7 @@ func testToken(t *testing.T) *NodeToken {
 
 	token, err := ParseToken(raw)
 	if err != nil {
-		t.Fatalf("ParseToken() error = %v", err)
+		t.Fatalf("ParseToken() error = %v, want nil", err)
 	}
 	return token
 }
@@ -68,60 +68,60 @@ func TestRegisterNodeSuccess(t *testing.T) {
 		MachineID:    "782d8859-cb53-4e1e-882d-f4b3f9eb4ec1",
 	})
 	if err != nil {
-		t.Fatalf("RegisterNode() error = %v", err)
+		t.Fatalf("Client.RegisterNode() error = %v, want nil", err)
 	}
 
-	if gotPath != "/v1/accounts/0123456789abcdef0123456789abcdef/warp_connector" {
-		t.Errorf("path = %q", gotPath)
+	if wantPath := "/v1/accounts/0123456789abcdef0123456789abcdef/warp_connector"; gotPath != wantPath {
+		t.Errorf("request path = %q, want %q", gotPath, wantPath)
 	}
 	if gotAuth != "Bearer topsecret" {
-		t.Errorf("Authorization = %q", gotAuth)
+		t.Errorf("Authorization = %q, want %q", gotAuth, "Bearer topsecret")
 	}
 	if gotBody["type"] != "linux" || gotBody["key_type"] != "secp256r1" || gotBody["tunnel_type"] != "masque" {
-		t.Errorf("body = %v", gotBody)
+		t.Errorf("body type/key_type/tunnel_type = %v/%v/%v, want linux/secp256r1/masque", gotBody["type"], gotBody["key_type"], gotBody["tunnel_type"])
 	}
-	if gotBody["key"] != base64.StdEncoding.EncodeToString([]byte("spki-bytes")) {
-		t.Errorf("key = %q", gotBody["key"])
+	if wantKey := base64.StdEncoding.EncodeToString([]byte("spki-bytes")); gotBody["key"] != wantKey {
+		t.Errorf("body key = %q, want %q", gotBody["key"], wantKey)
 	}
 	if gotBody["warp_connector_token"] == "" {
-		t.Error("warp_connector_token was not forwarded")
+		t.Error("body warp_connector_token is empty, want the node token")
 	}
 	if gotBody["name"] != "opnsense" || gotBody["model"] != "OPNsense" {
-		t.Errorf("device identity = %v", gotBody)
+		t.Errorf("body name/model = %v/%v, want opnsense/OPNsense", gotBody["name"], gotBody["model"])
 	}
 	if gotBody["os_version"] != "15.1-RELEASE-p8" || gotBody["manufacturer"] != "QEMU" {
-		t.Errorf("device hardware = %v", gotBody)
+		t.Errorf("body os_version/manufacturer = %v/%v, want 15.1-RELEASE-p8/QEMU", gotBody["os_version"], gotBody["manufacturer"])
 	}
 	if gotBody["gateway_device_id"] != "782d8859-cb53-4e1e-882d-f4b3f9eb4ec1" {
-		t.Errorf("gateway_device_id = %q", gotBody["gateway_device_id"])
+		t.Errorf("body gateway_device_id = %q, want %q", gotBody["gateway_device_id"], "782d8859-cb53-4e1e-882d-f4b3f9eb4ec1")
 	}
 	if gotBody["tos"] == "" {
-		t.Error("tos was not sent")
+		t.Error("body tos is empty, want an RFC3339 timestamp")
 	}
 
 	if result.RegistrationID != "t.01a22c81-562d-1cbd-a616-1943aebbe640" {
-		t.Errorf("RegistrationID = %q", result.RegistrationID)
+		t.Errorf("result.RegistrationID = %q, want %q", result.RegistrationID, "t.01a22c81-562d-1cbd-a616-1943aebbe640")
 	}
 	if !result.IsConnector {
-		t.Error("IsConnector = false")
+		t.Error("result.IsConnector = false, want true")
 	}
 	if result.ClientIPv4 != "100.96.0.2" || result.ClientIPv6 == "" {
-		t.Errorf("addresses = %q / %q", result.ClientIPv4, result.ClientIPv6)
+		t.Errorf("result ClientIPv4/IPv6 = %q/%q, want %q and a non-empty IPv6", result.ClientIPv4, result.ClientIPv6, "100.96.0.2")
 	}
 	if result.EndpointV4 != "162.159.197.2" {
-		t.Errorf("EndpointV4 = %q", result.EndpointV4)
+		t.Errorf("result.EndpointV4 = %q, want %q", result.EndpointV4, "162.159.197.2")
 	}
 	if result.EndpointV6 != "2606:4700:102::2" {
-		t.Errorf("EndpointV6 = %q", result.EndpointV6)
+		t.Errorf("result.EndpointV6 = %q, want %q", result.EndpointV6, "2606:4700:102::2")
 	}
 	if len(result.Ports) != 3 || result.Ports[0] != 443 {
-		t.Errorf("Ports = %v", result.Ports)
+		t.Errorf("result.Ports = %v, want 3 ports starting with 443", result.Ports)
 	}
 	if result.Organization != "example-team" {
-		t.Errorf("Organization = %q", result.Organization)
+		t.Errorf("result.Organization = %q, want %q", result.Organization, "example-team")
 	}
 	if len(result.Routes) != 1 || result.Routes[0] != "10.0.0.0/24" {
-		t.Errorf("Routes = %v", result.Routes)
+		t.Errorf("result.Routes = %v, want [10.0.0.0/24]", result.Routes)
 	}
 }
 
@@ -141,10 +141,10 @@ func TestRegisterNodeAPIError(t *testing.T) {
 		t.Fatalf("error = %v, want *APIError", err)
 	}
 	if apiErr.Status != http.StatusBadRequest {
-		t.Errorf("Status = %d", apiErr.Status)
+		t.Errorf("APIError.Status = %d, want %d", apiErr.Status, http.StatusBadRequest)
 	}
 	if !strings.Contains(apiErr.Error(), "invalid device operating system") {
-		t.Errorf("message = %q", apiErr.Error())
+		t.Errorf("APIError.Error() = %q, want it to contain %q", apiErr.Error(), "invalid device operating system")
 	}
 }
 
@@ -192,21 +192,21 @@ func TestRegisterNodeValidation(t *testing.T) {
 	client := NewClient()
 
 	if _, err := client.RegisterNode(context.Background(), nil, []byte("k"), DeviceInfo{Name: "n"}); !errors.Is(err, ErrInvalidToken) {
-		t.Errorf("nil token: %v", err)
+		t.Errorf("RegisterNode(nil token) error = %v, want ErrInvalidToken", err)
 	}
 	if _, err := client.RegisterNode(context.Background(), testToken(t), nil, DeviceInfo{Name: "n"}); err == nil {
-		t.Error("empty public key was accepted")
+		t.Error("RegisterNode(empty key) error = nil, want an error")
 	}
 }
 
 func TestStripHelpers(t *testing.T) {
 	if got := stripPort("162.159.197.2:0"); got != "162.159.197.2" {
-		t.Errorf("stripPort = %q", got)
+		t.Errorf("stripPort(%q) = %q, want %q", "162.159.197.2:0", got, "162.159.197.2")
 	}
 	if got := stripPort("162.159.197.2"); got != "162.159.197.2" {
-		t.Errorf("stripPort = %q", got)
+		t.Errorf("stripPort(%q) = %q, want %q", "162.159.197.2", got, "162.159.197.2")
 	}
 	if got := stripBrackets("[2606:4700:102::2]:0"); got != "2606:4700:102::2" {
-		t.Errorf("stripBrackets = %q", got)
+		t.Errorf("stripBrackets(%q) = %q, want %q", "[2606:4700:102::2]:0", got, "2606:4700:102::2")
 	}
 }
