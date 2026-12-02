@@ -10,6 +10,7 @@ import (
 var (
 	ErrNoDialer   = errors.New("tunnel: dialer is required")
 	ErrNoDevice   = errors.New("tunnel: device is required")
+	ErrNoMTU      = errors.New("tunnel: mtu is required")
 	ErrNoEndpoint = errors.New("tunnel: no endpoint configured")
 )
 
@@ -43,6 +44,7 @@ const (
 type Config struct {
 	Dialer          Dialer
 	Device          Device
+	Stats           *Stats
 	MTU             int
 	InitialDelay    time.Duration
 	MaxDelay        time.Duration
@@ -57,9 +59,6 @@ func (c *Config) applyDefaults() {
 	if c.MaxDelay <= 0 {
 		c.MaxDelay = DefaultMaxDelay
 	}
-	if c.MTU <= 0 {
-		c.MTU = 1280
-	}
 	if c.Logf == nil {
 		c.Logf = func(string, ...any) {}
 	}
@@ -71,6 +70,9 @@ func (c *Config) validate() error {
 	}
 	if c.Device == nil {
 		return ErrNoDevice
+	}
+	if c.MTU <= 0 {
+		return ErrNoMTU
 	}
 	return nil
 }

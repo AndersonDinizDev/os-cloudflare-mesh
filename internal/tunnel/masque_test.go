@@ -2,6 +2,7 @@ package tunnel
 
 import (
 	"errors"
+	"net"
 	"testing"
 )
 
@@ -27,8 +28,8 @@ func TestEndpointAddrCustomPort(t *testing.T) {
 	}
 }
 
-func TestEndpointPrefersIPv6WhenAsked(t *testing.T) {
-	ep := Endpoint{HostV4: "162.159.197.2", HostV6: "2606:4700:102::2", UseIPv6: true}
+func TestEndpointFallsBackToIPv6(t *testing.T) {
+	ep := Endpoint{HostV6: "2606:4700:102::2"}
 	addr, err := ep.Addr()
 	if err != nil {
 		t.Fatalf("Addr() error = %v", err)
@@ -38,14 +39,19 @@ func TestEndpointPrefersIPv6WhenAsked(t *testing.T) {
 	}
 }
 
-func TestEndpointFallsBackToIPv6(t *testing.T) {
-	ep := Endpoint{HostV6: "2606:4700:102::2"}
-	addr, err := ep.Addr()
-	if err != nil {
-		t.Fatalf("Addr() error = %v", err)
+func TestNetworkFor(t *testing.T) {
+	cases := map[string]string{
+		"162.159.197.2":    "udp4",
+		"2606:4700:102::2": "udp6",
 	}
-	if addr.IP.String() != "2606:4700:102::2" {
-		t.Errorf("Addr() = %s, want the IPv6 endpoint", addr)
+	for host, want := range cases {
+		ip := net.ParseIP(host)
+		if ip == nil {
+			t.Fatalf("bad test address %q", host)
+		}
+		if got := networkFor(ip); got != want {
+			t.Errorf("networkFor(%s) = %s, want %s", host, got, want)
+		}
 	}
 }
 

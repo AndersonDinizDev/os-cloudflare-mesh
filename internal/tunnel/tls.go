@@ -16,6 +16,8 @@ var (
 	ErrPeerKeyMismatch = errors.New("tunnel: peer public key does not match the pinned key")
 )
 
+const alpnH3 = "h3"
+
 // TLSConfig builds the mutual-TLS configuration used against the MASQUE edge.
 //
 // InsecureSkipVerify is intentional: the edge uses an internal PKI, so trust
@@ -41,6 +43,7 @@ func TLSConfig(privateKeyDER, certificateDER []byte, pinnedKeyPEM, sni string) (
 		ServerName:         sni,
 		InsecureSkipVerify: true,
 		MinVersion:         tls.VersionTLS13,
+		NextProtos:         []string{alpnH3},
 	}
 
 	if pinnedKeyPEM != "" {

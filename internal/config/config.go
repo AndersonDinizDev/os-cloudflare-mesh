@@ -18,7 +18,7 @@ const (
 	FileMode os.FileMode = 0o600
 	DirMode  os.FileMode = 0o700
 
-	DefaultMTU = 1280
+	DefaultMTU = 1300
 )
 
 var (
@@ -31,6 +31,8 @@ var (
 type Registration struct {
 	ID             string   `json:"id"`
 	AccountTag     string   `json:"account_tag"`
+	DeviceID       string   `json:"device_id,omitempty"`
+	DeviceToken    string   `json:"device_token,omitempty"`
 	IsConnector    bool     `json:"is_connector"`
 	ClientIPv4     string   `json:"client_ipv4"`
 	ClientIPv6     string   `json:"client_ipv6"`
@@ -41,6 +43,8 @@ type Registration struct {
 	PrivateKeyDER  string   `json:"private_key_der_b64"`
 	CertificateDER string   `json:"certificate_der_b64"`
 	TunnelType     string   `json:"tunnel_type"`
+	VirtualNetwork string   `json:"virtual_network,omitempty"`
+	IncludeRoutes  []string `json:"include_routes,omitempty"`
 	Routes         []string `json:"routes,omitempty"`
 }
 

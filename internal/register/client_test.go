@@ -60,7 +60,13 @@ func TestRegisterNodeSuccess(t *testing.T) {
 	defer srv.Close()
 
 	client := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
-	result, err := client.RegisterNode(context.Background(), testToken(t), []byte("spki-bytes"), "opnsense")
+	result, err := client.RegisterNode(context.Background(), testToken(t), []byte("spki-bytes"), DeviceInfo{
+		Name:         "opnsense",
+		Model:        "OPNsense",
+		OSVersion:    "15.1-RELEASE-p8",
+		Manufacturer: "QEMU",
+		MachineID:    "782d8859-cb53-4e1e-882d-f4b3f9eb4ec1",
+	})
 	if err != nil {
 		t.Fatalf("RegisterNode() error = %v", err)
 	}
@@ -79,6 +85,18 @@ func TestRegisterNodeSuccess(t *testing.T) {
 	}
 	if gotBody["warp_connector_token"] == "" {
 		t.Error("warp_connector_token was not forwarded")
+	}
+	if gotBody["name"] != "opnsense" || gotBody["model"] != "OPNsense" {
+		t.Errorf("device identity = %v", gotBody)
+	}
+	if gotBody["os_version"] != "15.1-RELEASE-p8" || gotBody["manufacturer"] != "QEMU" {
+		t.Errorf("device hardware = %v", gotBody)
+	}
+	if gotBody["gateway_device_id"] != "782d8859-cb53-4e1e-882d-f4b3f9eb4ec1" {
+		t.Errorf("gateway_device_id = %q", gotBody["gateway_device_id"])
+	}
+	if gotBody["tos"] == "" {
+		t.Error("tos was not sent")
 	}
 
 	if result.RegistrationID != "t.01a22c81-562d-1cbd-a616-1943aebbe640" {
@@ -116,7 +134,7 @@ func TestRegisterNodeAPIError(t *testing.T) {
 	defer srv.Close()
 
 	client := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
-	_, err := client.RegisterNode(context.Background(), testToken(t), []byte("k"), "opnsense")
+	_, err := client.RegisterNode(context.Background(), testToken(t), []byte("k"), DeviceInfo{Name: "opnsense"})
 
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) {
@@ -138,7 +156,7 @@ func TestRegisterNodeConflict(t *testing.T) {
 	defer srv.Close()
 
 	client := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
-	_, err := client.RegisterNode(context.Background(), testToken(t), []byte("k"), "opnsense")
+	_, err := client.RegisterNode(context.Background(), testToken(t), []byte("k"), DeviceInfo{Name: "opnsense"})
 
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusConflict {
@@ -153,7 +171,7 @@ func TestRegisterNodeMalformedResponse(t *testing.T) {
 	defer srv.Close()
 
 	client := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
-	if _, err := client.RegisterNode(context.Background(), testToken(t), []byte("k"), "opnsense"); err == nil {
+	if _, err := client.RegisterNode(context.Background(), testToken(t), []byte("k"), DeviceInfo{Name: "opnsense"}); err == nil {
 		t.Fatal("malformed response was accepted")
 	}
 }
@@ -165,7 +183,7 @@ func TestRegisterNodeMissingIdentity(t *testing.T) {
 	defer srv.Close()
 
 	client := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
-	if _, err := client.RegisterNode(context.Background(), testToken(t), []byte("k"), "opnsense"); err == nil {
+	if _, err := client.RegisterNode(context.Background(), testToken(t), []byte("k"), DeviceInfo{Name: "opnsense"}); err == nil {
 		t.Fatal("response without id was accepted")
 	}
 }
@@ -173,10 +191,10 @@ func TestRegisterNodeMissingIdentity(t *testing.T) {
 func TestRegisterNodeValidation(t *testing.T) {
 	client := NewClient()
 
-	if _, err := client.RegisterNode(context.Background(), nil, []byte("k"), "n"); !errors.Is(err, ErrInvalidToken) {
+	if _, err := client.RegisterNode(context.Background(), nil, []byte("k"), DeviceInfo{Name: "n"}); !errors.Is(err, ErrInvalidToken) {
 		t.Errorf("nil token: %v", err)
 	}
-	if _, err := client.RegisterNode(context.Background(), testToken(t), nil, "n"); err == nil {
+	if _, err := client.RegisterNode(context.Background(), testToken(t), nil, DeviceInfo{Name: "n"}); err == nil {
 		t.Error("empty public key was accepted")
 	}
 }

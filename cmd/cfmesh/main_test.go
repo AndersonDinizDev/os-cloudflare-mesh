@@ -64,11 +64,11 @@ type stubRegistrar struct {
 	err    error
 	token  *register.NodeToken
 	key    []byte
-	device string
+	device register.DeviceInfo
 	calls  int
 }
 
-func (s *stubRegistrar) RegisterNode(_ context.Context, token *register.NodeToken, key []byte, device string) (*register.Result, error) {
+func (s *stubRegistrar) RegisterNode(_ context.Context, token *register.NodeToken, key []byte, device register.DeviceInfo) (*register.Result, error) {
 	s.calls++
 	s.token = token
 	s.key = key
@@ -123,8 +123,8 @@ func TestRegisterCreatesNode(t *testing.T) {
 	if stub.calls != 1 {
 		t.Fatalf("registrar calls = %d, want 1", stub.calls)
 	}
-	if stub.device != "fw1" {
-		t.Errorf("device name = %q", stub.device)
+	if stub.device.Name != "fw1" {
+		t.Errorf("device name = %q", stub.device.Name)
 	}
 	if string(stub.key) != "public-key" {
 		t.Errorf("public key forwarded = %q", stub.key)

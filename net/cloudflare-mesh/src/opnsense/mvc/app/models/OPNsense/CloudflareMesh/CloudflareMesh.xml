@@ -22,7 +22,7 @@
                 </name>
                 <description type="TextField"/>
                 <mtu type="IntegerField">
-                    <Default>1280</Default>
+                    <Default>1300</Default>
                     <MinimumValue>1280</MinimumValue>
                     <MaximumValue>1500</MaximumValue>
                 </mtu>

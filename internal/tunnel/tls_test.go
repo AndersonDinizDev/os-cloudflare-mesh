@@ -65,6 +65,9 @@ func TestTLSConfigPinsPeerKey(t *testing.T) {
 	if cfg.ServerName != "zt-masque.cloudflareclient.com" {
 		t.Errorf("ServerName = %q", cfg.ServerName)
 	}
+	if len(cfg.NextProtos) != 1 || cfg.NextProtos[0] != alpnH3 {
+		t.Errorf("NextProtos = %v, want [%s]", cfg.NextProtos, alpnH3)
+	}
 	if len(cfg.Certificates) != 1 {
 		t.Fatalf("Certificates = %d, want 1", len(cfg.Certificates))
 	}

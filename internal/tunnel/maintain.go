@@ -20,6 +20,7 @@ func Maintain(ctx context.Context, cfg Config) error {
 			return nil
 		}
 
+		start := time.Now()
 		conn, err := cfg.Dialer.Dial(ctx)
 		if err != nil {
 			cfg.Logf("dial failed: %v (retrying in %s)", err, delay)
@@ -30,11 +31,13 @@ func Maintain(ctx context.Context, cfg Config) error {
 			continue
 		}
 
+		cfg.Stats.markConnected(time.Since(start))
 		cfg.Logf("tunnel connected")
 		delay = cfg.InitialDelay
 
 		err = pump(ctx, &cfg, conn)
 		_ = conn.Close()
+		cfg.Stats.markDisconnected()
 
 		if ctx.Err() != nil {
 			return nil
@@ -98,6 +101,7 @@ func pumpToTunnel(ctx context.Context, cfg *Config, conn Conn) error {
 		if err != nil {
 			return fmt.Errorf("write tunnel: %w", err)
 		}
+		cfg.Stats.addOutbound(n)
 		if len(icmp) > 0 {
 			if err := cfg.Device.Write(icmp); err != nil {
 				return fmt.Errorf("write device (icmp): %w", err)
@@ -120,6 +124,7 @@ func pumpToDevice(ctx context.Context, cfg *Config, conn Conn) error {
 			continue
 		}
 
+		cfg.Stats.addInbound(len(packet))
 		if err := cfg.Device.Write(packet); err != nil {
 			return fmt.Errorf("write device: %w", err)
 		}

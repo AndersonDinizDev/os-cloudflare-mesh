@@ -130,7 +130,7 @@ func testConfig(dialer Dialer, dev Device) Config {
 	return Config{
 		Dialer:       dialer,
 		Device:       dev,
-		MTU:          1280,
+		MTU:          1300,
 		InitialDelay: 5 * time.Millisecond,
 		MaxDelay:     20 * time.Millisecond,
 	}
@@ -278,12 +278,18 @@ func TestMaintainReconnectsAfterDrop(t *testing.T) {
 	}
 }
 
-func TestMaintainRequiresDialerAndDevice(t *testing.T) {
+func TestMaintainRequiresDialerDeviceAndMTU(t *testing.T) {
 	if err := Maintain(context.Background(), Config{}); !errors.Is(err, ErrNoDialer) {
 		t.Errorf("Maintain() = %v, want ErrNoDialer", err)
 	}
 	if err := Maintain(context.Background(), Config{Dialer: &fakeDialer{}}); !errors.Is(err, ErrNoDevice) {
 		t.Errorf("Maintain() = %v, want ErrNoDevice", err)
+	}
+
+	dev := newFakeDevice()
+	defer dev.Close()
+	if err := Maintain(context.Background(), Config{Dialer: &fakeDialer{}, Device: dev}); !errors.Is(err, ErrNoMTU) {
+		t.Errorf("Maintain() = %v, want ErrNoMTU", err)
 	}
 }
 

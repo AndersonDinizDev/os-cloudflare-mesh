@@ -1,0 +1,91 @@
+package tunnel
+
+import (
+	"sync/atomic"
+	"time"
+)
+
+type Stats struct {
+	connected  atomic.Bool
+	since      atomic.Int64
+	handshake  atomic.Int64
+	latency    atomic.Int64
+	sessions   atomic.Uint64
+	bytesIn    atomic.Uint64
+	bytesOut   atomic.Uint64
+	packetsIn  atomic.Uint64
+	packetsOut atomic.Uint64
+}
+
+type Snapshot struct {
+	Connected     bool
+	Since         time.Time
+	LastHandshake time.Time
+	HandshakeMS   int64
+	Sessions      uint64
+	BytesIn       uint64
+	BytesOut      uint64
+	PacketsIn     uint64
+	PacketsOut    uint64
+}
+
+func (s *Stats) Snapshot() Snapshot {
+	if s == nil {
+		return Snapshot{}
+	}
+
+	return Snapshot{
+		Connected:     s.connected.Load(),
+		Since:         fromMillis(s.since.Load()),
+		LastHandshake: fromMillis(s.handshake.Load()),
+		HandshakeMS:   s.latency.Load(),
+		Sessions:      s.sessions.Load(),
+		BytesIn:       s.bytesIn.Load(),
+		BytesOut:      s.bytesOut.Load(),
+		PacketsIn:     s.packetsIn.Load(),
+		PacketsOut:    s.packetsOut.Load(),
+	}
+}
+
+func (s *Stats) markConnected(latency time.Duration) {
+	if s == nil {
+		return
+	}
+
+	now := time.Now()
+	s.connected.Store(true)
+	s.since.Store(now.UnixMilli())
+	s.handshake.Store(now.UnixMilli())
+	s.sessions.Add(1)
+	s.latency.Store(latency.Milliseconds())
+}
+
+func (s *Stats) markDisconnected() {
+	if s == nil {
+		return
+	}
+	s.connected.Store(false)
+}
+
+func (s *Stats) addInbound(n int) {
+	if s == nil || n <= 0 {
+		return
+	}
+	s.packetsIn.Add(1)
+	s.bytesIn.Add(uint64(n))
+}
+
+func (s *Stats) addOutbound(n int) {
+	if s == nil || n <= 0 {
+		return
+	}
+	s.packetsOut.Add(1)
+	s.bytesOut.Add(uint64(n))
+}
+
+func fromMillis(value int64) time.Time {
+	if value == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(value)
+}

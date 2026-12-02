@@ -51,6 +51,8 @@ type Result struct {
 	Ports          []int
 	PeerPublicKey  string
 	Routes         []string
+	VirtualNetwork string
+	IncludeRoutes  []string
 }
 
 // Client talks to the Cloudflare device API.
@@ -67,12 +69,26 @@ func NewClient() *Client {
 	}
 }
 
+type DeviceInfo struct {
+	Name         string
+	Model        string
+	OSVersion    string
+	Manufacturer string
+	MachineID    string
+}
+
 type registerRequest struct {
 	Key                string `json:"key"`
 	KeyType            string `json:"key_type"`
 	TunnelType         string `json:"tunnel_type"`
 	WarpConnectorToken string `json:"warp_connector_token"`
 	Type               string `json:"type"`
+	Name               string `json:"name,omitempty"`
+	Model              string `json:"model,omitempty"`
+	OSVersion          string `json:"os_version,omitempty"`
+	Manufacturer       string `json:"manufacturer,omitempty"`
+	GatewayDeviceID    string `json:"gateway_device_id,omitempty"`
+	TOS                string `json:"tos,omitempty"`
 }
 
 type registerResponse struct {
@@ -105,6 +121,14 @@ type registerResponse struct {
 			IPv4 []string `json:"ipv4"`
 			IPv6 []string `json:"ipv6"`
 		} `json:"routes"`
+		Policy struct {
+			VirtualNetworks struct {
+				Default string `json:"default"`
+			} `json:"virtual_networks"`
+			Include []struct {
+				Address string `json:"address"`
+			} `json:"include"`
+		} `json:"policy"`
 	} `json:"result"`
 	Errors []struct {
 		Message string `json:"message"`
@@ -114,7 +138,7 @@ type registerResponse struct {
 
 // RegisterNode enrolls this host as a Mesh node and returns the assigned
 // addresses and the edge information.
-func (c *Client) RegisterNode(ctx context.Context, token *NodeToken, publicKeySPKI []byte, deviceName string) (*Result, error) {
+func (c *Client) RegisterNode(ctx context.Context, token *NodeToken, publicKeySPKI []byte, device DeviceInfo) (*Result, error) {
 	if token == nil {
 		return nil, ErrInvalidToken
 	}
@@ -128,6 +152,12 @@ func (c *Client) RegisterNode(ctx context.Context, token *NodeToken, publicKeySP
 		TunnelType:         tunnelTypeMASQ,
 		WarpConnectorToken: token.raw,
 		Type:               deviceTypeLinux,
+		Name:               device.Name,
+		Model:              device.Model,
+		OSVersion:          device.OSVersion,
+		Manufacturer:       device.Manufacturer,
+		GatewayDeviceID:    device.MachineID,
+		TOS:                time.Now().UTC().Format(time.RFC3339Nano),
 	}
 
 	encoded, err := json.Marshal(body)
@@ -189,6 +219,13 @@ func (c *Client) RegisterNode(ctx context.Context, token *NodeToken, publicKeySP
 		ClientIPv4:     parsed.Result.Config.Interface.Addresses.V4,
 		ClientIPv6:     parsed.Result.Config.Interface.Addresses.V6,
 		Routes:         append(parsed.Result.Routes.IPv4, parsed.Result.Routes.IPv6...),
+		VirtualNetwork: parsed.Result.Policy.VirtualNetworks.Default,
+	}
+
+	for _, include := range parsed.Result.Policy.Include {
+		if include.Address != "" {
+			result.IncludeRoutes = append(result.IncludeRoutes, include.Address)
+		}
 	}
 
 	if len(parsed.Result.Config.Peers) > 0 {

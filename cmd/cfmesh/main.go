@@ -15,8 +15,10 @@ import (
 	"time"
 
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/config"
+	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/host"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/register"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/service"
+	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/telemetry"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/tun"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/tunnel"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/version"
@@ -33,12 +35,14 @@ const usageText = `cfmesh — Cloudflare Mesh backend for OPNsense
 
 Usage:
   cfmesh version
-  cfmesh register --uuid <uuid> [--name <device-name>] [--mtu 1280] [--token-file <path>]
+  cfmesh register --uuid <uuid> [--name <device-name>] [--mtu 1300] [--token-file <path>]
   cfmesh daemon --config <path>
   cfmesh service <start|stop|restart|status> [--dir <nodes-dir>]
 `
 
 const defaultBinaryPath = "/usr/local/sbin/cfmesh"
+
+const telemetryInterval = 30 * time.Second
 
 // Seams replaced in tests.
 var (
@@ -51,7 +55,7 @@ var (
 )
 
 type nodeRegistrar interface {
-	RegisterNode(ctx context.Context, token *register.NodeToken, publicKeySPKI []byte, deviceName string) (*register.Result, error)
+	RegisterNode(ctx context.Context, token *register.NodeToken, publicKeySPKI []byte, device register.DeviceInfo) (*register.Result, error)
 }
 
 func main() {
@@ -115,7 +119,15 @@ func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	result, err := newRegistrar().RegisterNode(ctx, token, identity.PublicKeySPKI, *name)
+	info := host.Read()
+
+	result, err := newRegistrar().RegisterNode(ctx, token, identity.PublicKeySPKI, register.DeviceInfo{
+		Name:         *name,
+		Model:        info.Model,
+		OSVersion:    info.OSVersion,
+		Manufacturer: info.Manufacturer,
+		MachineID:    info.MachineID,
+	})
 	if err != nil {
 		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
 		return exitError
@@ -132,6 +144,8 @@ func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Registration: config.Registration{
 			ID:             result.RegistrationID,
 			AccountTag:     result.AccountTag,
+			DeviceID:       strings.TrimPrefix(result.RegistrationID, "t."),
+			DeviceToken:    result.DeviceToken,
 			IsConnector:    result.IsConnector,
 			ClientIPv4:     result.ClientIPv4,
 			ClientIPv6:     result.ClientIPv6,
@@ -142,6 +156,8 @@ func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			PrivateKeyDER:  base64.StdEncoding.EncodeToString(identity.PrivateKeyPKCS8),
 			CertificateDER: base64.StdEncoding.EncodeToString(identity.CertificateDER),
 			TunnelType:     "masque",
+			VirtualNetwork: result.VirtualNetwork,
+			IncludeRoutes:  result.IncludeRoutes,
 			Routes:         result.Routes,
 		},
 	}
@@ -216,6 +232,10 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 	dialer, err := newDialer(tunnel.Endpoint{
 		HostV4:         node.Registration.EndpointV4,
 		HostV6:         node.Registration.EndpointV6,
+		LocalV4:        node.Registration.ClientIPv4,
+		LocalV6:        node.Registration.ClientIPv6,
+		VirtualNetwork: node.Registration.VirtualNetwork,
+		IncludeRoutes:  node.Registration.IncludeRoutes,
 		Port:           firstPort(node.Registration.Ports),
 		PinnedKeyPEM:   node.Registration.PeerPublicKey,
 		PrivateKeyDER:  privateKey,
@@ -235,12 +255,16 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
+	stats := &tunnel.Stats{}
+	go reportLoop(ctx, node, stats, stderr)
+
 	fmt.Fprintf(stdout, "node %s: interface %s up, connecting to %s\n",
 		node.UUID, device.Name(), node.Registration.EndpointV4)
 
 	err = maintain(ctx, tunnel.Config{
 		Dialer:       dialer,
 		Device:       device,
+		Stats:        stats,
 		MTU:          node.MTU,
 		InitialDelay: reconnectDelay(node.ReconnectSeconds),
 		Logf: func(format string, args ...any) {
@@ -254,6 +278,41 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 
 	fmt.Fprintf(stdout, "node %s: stopped\n", node.UUID)
 	return exitOK
+}
+
+func reportLoop(ctx context.Context, node *config.Node, stats *tunnel.Stats, stderr io.Writer) {
+	registration := node.Registration
+	if registration.DeviceToken == "" || registration.DeviceID == "" || registration.AccountTag == "" {
+		return
+	}
+
+	client := telemetry.NewClient(registration.AccountTag, registration.DeviceID, registration.DeviceToken)
+	ticker := time.NewTicker(telemetryInterval)
+	defer ticker.Stop()
+
+	for {
+		snapshot := stats.Snapshot()
+		err := client.Send(ctx, telemetry.Report{
+			Connected:       snapshot.Connected,
+			HandshakeMS:     snapshot.HandshakeMS,
+			BytesSent:       snapshot.BytesOut,
+			BytesReceived:   snapshot.BytesIn,
+			PacketsSent:     snapshot.PacketsOut,
+			PacketsReceived: snapshot.PacketsIn,
+		})
+		if err != nil {
+			fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+		}
+
+		select {
+		case <-ctx.Done():
+			stopCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			_ = client.Send(stopCtx, telemetry.Report{})
+			cancel()
+			return
+		case <-ticker.C:
+		}
+	}
 }
 
 func runService(args []string, stdout, stderr io.Writer) int {

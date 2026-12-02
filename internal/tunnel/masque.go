@@ -4,14 +4,18 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"time"
 
 	connectip "github.com/Diniboy1123/connect-ip-go"
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
 	"github.com/yosida95/uritemplate/v3"
+
+	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/version"
 )
 
 const (
@@ -21,12 +25,13 @@ const (
 
 	// ConnectURI must not contain template variables: only full-tunnel mode is
 	// supported by connect-ip-go.
-	ConnectURI = "https://cloudflareaccess.com"
+	ConnectURI = "http://cloudflareaccess.com/"
 
 	connectProtocol = "cf-connect-ip"
 	// SETTINGS_H3_DATAGRAM_00, still sent by the client.
 	h3DatagramSetting = 0x276
-	keepAlivePeriod   = 25 * time.Second
+	keepAlivePeriod   = time.Second
+	socketBuffer      = 1 << 20
 )
 
 // Endpoint is everything needed to reach the MASQUE edge for one node.
@@ -38,14 +43,14 @@ type Endpoint struct {
 	PinnedKeyPEM   string
 	PrivateKeyDER  []byte
 	CertificateDER []byte
-	UseIPv6        bool
+	LocalV4        string
+	LocalV6        string
+	VirtualNetwork string
+	IncludeRoutes  []string
 }
 
 func (e Endpoint) Addr() (*net.UDPAddr, error) {
 	host := e.HostV4
-	if e.UseIPv6 && e.HostV6 != "" {
-		host = e.HostV6
-	}
 	if host == "" {
 		host = e.HostV6
 	}
@@ -63,6 +68,67 @@ func (e Endpoint) Addr() (*net.UDPAddr, error) {
 		port = DefaultPort
 	}
 	return &net.UDPAddr{IP: ip, Port: port}, nil
+}
+
+func networkFor(ip net.IP) string {
+	if ip.To4() != nil {
+		return "udp4"
+	}
+	return "udp6"
+}
+
+func (e Endpoint) localRoutes() []connectip.IPRoute {
+	var routes []connectip.IPRoute
+
+	for _, value := range []string{e.LocalV4, e.LocalV6} {
+		if value == "" {
+			continue
+		}
+		address, err := netip.ParseAddr(value)
+		if err != nil {
+			prefix, prefixErr := netip.ParsePrefix(value)
+			if prefixErr != nil {
+				continue
+			}
+			address = prefix.Addr()
+		}
+		routes = append(routes, connectip.IPRoute{StartIP: address, EndIP: address})
+	}
+
+	for _, value := range e.IncludeRoutes {
+		prefix, err := netip.ParsePrefix(value)
+		if err != nil {
+			continue
+		}
+		if route, ok := routeFromPrefix(prefix); ok {
+			routes = append(routes, route)
+		}
+	}
+	return routes
+}
+
+func routeFromPrefix(prefix netip.Prefix) (connectip.IPRoute, bool) {
+	prefix = prefix.Masked()
+	start := prefix.Addr()
+	hostBits := start.BitLen() - prefix.Bits()
+	if hostBits < 0 || !start.IsValid() {
+		return connectip.IPRoute{}, false
+	}
+
+	raw := start.AsSlice()
+	for i := len(raw) - 1; i >= 0 && hostBits > 0; i-- {
+		bits := hostBits
+		if bits > 8 {
+			bits = 8
+		}
+		raw[i] |= byte(1<<bits) - 1
+		hostBits -= bits
+	}
+	end, ok := netip.AddrFromSlice(raw)
+	if !ok {
+		return connectip.IPRoute{}, false
+	}
+	return connectip.IPRoute{StartIP: start, EndIP: end}, true
 }
 
 func (e Endpoint) sni() string {
@@ -96,10 +162,12 @@ func (d *masqueDialer) Dial(ctx context.Context) (Conn, error) {
 		return nil, err
 	}
 
-	udpConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: nil, Port: 0})
+	udpConn, err := net.ListenUDP(networkFor(addr.IP), &net.UDPAddr{IP: nil, Port: 0})
 	if err != nil {
 		return nil, fmt.Errorf("listen udp: %w", err)
 	}
+	_ = udpConn.SetReadBuffer(socketBuffer)
+	_ = udpConn.SetWriteBuffer(socketBuffer)
 
 	quicConn, err := quic.Dial(ctx, udpConn, addr, d.tlsConf, &quic.Config{
 		EnableDatagrams: true,
@@ -119,7 +187,14 @@ func (d *masqueDialer) Dial(ctx context.Context) (Conn, error) {
 	}
 
 	template := uritemplate.MustNew(ConnectURI)
-	headers := http.Header{"User-Agent": []string{""}}
+	headers := http.Header{
+		"User-Agent":        []string{""},
+		"Pq-Enabled":        []string{"true"},
+		"Cf-Client-Version": []string{"l-" + version.Agent},
+	}
+	if d.endpoint.VirtualNetwork != "" {
+		headers.Set("Vnet", d.endpoint.VirtualNetwork)
+	}
 
 	ipConn, _, err := connectip.Dial(ctx, transport.NewClientConn(quicConn), template, connectProtocol, headers, true)
 	if err != nil {
@@ -127,6 +202,19 @@ func (d *masqueDialer) Dial(ctx context.Context) (Conn, error) {
 		_ = quicConn.CloseWithError(0, "connect-ip dial failed")
 		_ = udpConn.Close()
 		return nil, fmt.Errorf("connect-ip dial: %w", err)
+	}
+
+	routes := d.endpoint.localRoutes()
+	if len(routes) > 0 {
+		if err := ipConn.AdvertiseRoute(ctx, routes); err != nil {
+			log.Printf("tunnel: advertise route: %v", err)
+		}
+	}
+
+	if probe := probePacket(d.endpoint.LocalV4); probe != nil {
+		if _, err := ipConn.WritePacket(probe); err != nil {
+			log.Printf("tunnel: probe packet: %v", err)
+		}
 	}
 
 	return &session{conn: ipConn, transport: transport, udp: udpConn}, nil
