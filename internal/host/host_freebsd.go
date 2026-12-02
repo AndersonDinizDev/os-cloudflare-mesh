@@ -9,6 +9,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// Read reports the hardware and OS identifiers used when registering the node.
 func Read() Info {
 	return Info{
 		Model:        firstNonEmpty(kenv("smbios.system.product"), sysctl("hw.model")),

@@ -40,17 +40,21 @@ func TestEndpointFallsBackToIPv6(t *testing.T) {
 }
 
 func TestNetworkFor(t *testing.T) {
-	cases := map[string]string{
-		"162.159.197.2":    "udp4",
-		"2606:4700:102::2": "udp6",
+	cases := []struct {
+		host string
+		want string
+	}{
+		{"162.159.197.2", "udp4"},
+		{"2606:4700:102::2", "udp6"},
 	}
-	for host, want := range cases {
-		ip := net.ParseIP(host)
+
+	for _, tc := range cases {
+		ip := net.ParseIP(tc.host)
 		if ip == nil {
-			t.Fatalf("bad test address %q", host)
+			t.Fatalf("net.ParseIP(%q) = nil", tc.host)
 		}
-		if got := networkFor(ip); got != want {
-			t.Errorf("networkFor(%s) = %s, want %s", host, got, want)
+		if got := networkFor(ip); got != tc.want {
+			t.Errorf("networkFor(%s) = %s, want %s", tc.host, got, tc.want)
 		}
 	}
 }

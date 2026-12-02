@@ -336,34 +336,29 @@ func runService(args []string, stdout, stderr io.Writer) int {
 		return printStatus(*dir, stdout, stderr)
 	case "start":
 		summary, err := newServiceRunner().StartAll(*dir)
-		fmt.Fprintln(stdout, summary)
-		if err != nil {
-			fmt.Fprintf(stderr, "cfmesh: %v\n", err)
-			return exitError
-		}
-		return exitOK
+		return writeSummary(stdout, stderr, summary, err)
 	case "stop":
 		summary, err := newServiceRunner().StopAll(*dir)
-		fmt.Fprintln(stdout, summary)
-		if err != nil {
-			fmt.Fprintf(stderr, "cfmesh: %v\n", err)
-			return exitError
-		}
-		return exitOK
+		return writeSummary(stdout, stderr, summary, err)
 	case "restart":
 		runner := newServiceRunner()
 		_, _ = runner.StopAll(*dir)
 		summary, err := runner.StartAll(*dir)
-		fmt.Fprintln(stdout, summary)
-		if err != nil {
-			fmt.Fprintf(stderr, "cfmesh: %v\n", err)
-			return exitError
-		}
-		return exitOK
+		return writeSummary(stdout, stderr, summary, err)
 	default:
 		fmt.Fprintf(stderr, "cfmesh: unknown service action %q\n", action)
 		return exitUsage
 	}
+}
+
+// writeSummary prints the runner summary and maps the error to an exit code.
+func writeSummary(stdout, stderr io.Writer, summary string, err error) int {
+	fmt.Fprintln(stdout, summary)
+	if err != nil {
+		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+		return exitError
+	}
+	return exitOK
 }
 
 func printStatus(dir string, stdout, stderr io.Writer) int {

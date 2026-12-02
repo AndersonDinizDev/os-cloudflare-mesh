@@ -41,26 +41,39 @@ func TestApplyDefaults(t *testing.T) {
 
 func TestValidate(t *testing.T) {
 	cases := []struct {
-		name string
-		node *Node
-		want error
+		name   string
+		modify func(*Node)
+		want   error
 	}{
-		{"ok", testNode(), nil},
-		{"no uuid", func() *Node { n := testNode(); n.UUID = ""; return n }(), ErrNoUUID},
-		{"no registration", func() *Node { n := testNode(); n.Registration = Registration{}; return n }(), ErrNoRegistrat},
-		{"no endpoint", func() *Node {
-			n := testNode()
-			n.Registration.EndpointV4 = ""
-			n.Registration.EndpointV6 = ""
-			return n
-		}(), ErrNoEndpoint},
+		{name: "ok", want: nil},
+		{
+			name:   "no uuid",
+			modify: func(n *Node) { n.UUID = "" },
+			want:   ErrNoUUID,
+		},
+		{
+			name:   "no registration",
+			modify: func(n *Node) { n.Registration = Registration{} },
+			want:   ErrNoRegistration,
+		},
+		{
+			name: "no endpoint",
+			modify: func(n *Node) {
+				n.Registration.EndpointV4 = ""
+				n.Registration.EndpointV6 = ""
+			},
+			want: ErrNoEndpoint,
+		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := tc.node.Validate()
-			if !errors.Is(err, tc.want) {
-				t.Fatalf("Validate() = %v, want %v", err, tc.want)
+			node := testNode()
+			if tc.modify != nil {
+				tc.modify(node)
+			}
+			if err := node.Validate(); !errors.Is(err, tc.want) {
+				t.Errorf("Validate() = %v, want %v", err, tc.want)
 			}
 		})
 	}

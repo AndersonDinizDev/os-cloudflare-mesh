@@ -12,7 +12,6 @@ import (
 
 // fakeDevice feeds packets into the pump and records what the tunnel writes back.
 type fakeDevice struct {
-	mu      sync.Mutex
 	inbox   chan []byte
 	outbox  chan []byte
 	closeCh chan struct{}
@@ -94,11 +93,10 @@ func (c *fakeConn) Close() error {
 
 // fakeDialer fails a number of times before handing out connections.
 type fakeDialer struct {
-	mu        sync.Mutex
-	failures  int
-	conns     []Conn
-	attempts  int
-	lastError error
+	mu       sync.Mutex
+	failures int
+	conns    []Conn
+	attempts int
 }
 
 func (d *fakeDialer) Dial(context.Context) (Conn, error) {
@@ -107,12 +105,10 @@ func (d *fakeDialer) Dial(context.Context) (Conn, error) {
 
 	d.attempts++
 	if d.attempts <= d.failures {
-		d.lastError = errors.New("simulated dial failure")
-		return nil, d.lastError
+		return nil, errors.New("simulated dial failure")
 	}
 	if len(d.conns) == 0 {
-		d.lastError = errors.New("no more connections")
-		return nil, d.lastError
+		return nil, errors.New("no more connections")
 	}
 
 	conn := d.conns[0]

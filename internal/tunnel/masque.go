@@ -21,7 +21,9 @@ import (
 const (
 	// ZeroTrustSNI is the server name used by Zero Trust registrations.
 	ZeroTrustSNI = "zt-masque.cloudflareclient.com"
-	DefaultPort  = 443
+
+	// DefaultPort is the MASQUE edge port when the registration lists none.
+	DefaultPort = 443
 
 	// ConnectURI must not contain template variables: only full-tunnel mode is
 	// supported by connect-ip-go.
@@ -49,6 +51,7 @@ type Endpoint struct {
 	IncludeRoutes  []string
 }
 
+// Addr resolves the edge address, preferring IPv4 and falling back to IPv6.
 func (e Endpoint) Addr() (*net.UDPAddr, error) {
 	host := e.HostV4
 	if host == "" {
@@ -143,6 +146,7 @@ type masqueDialer struct {
 	tlsConf  *tls.Config
 }
 
+// NewMasqueDialer validates the endpoint and identity, then returns a dialer.
 func NewMasqueDialer(endpoint Endpoint) (Dialer, error) {
 	if _, err := endpoint.Addr(); err != nil {
 		return nil, err

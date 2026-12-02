@@ -17,7 +17,7 @@ import (
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/tunnel"
 )
 
-func exec(t *testing.T, stdin string, args ...string) (int, string, string) {
+func runCLI(t *testing.T, stdin string, args ...string) (int, string, string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
 	code := run(args, strings.NewReader(stdin), &out, &errOut)
@@ -25,7 +25,7 @@ func exec(t *testing.T, stdin string, args ...string) (int, string, string) {
 }
 
 func TestVersion(t *testing.T) {
-	code, out, _ := exec(t, "", "version")
+	code, out, _ := runCLI(t, "", "version")
 	if code != exitOK {
 		t.Fatalf("exit = %d, want %d", code, exitOK)
 	}
@@ -35,7 +35,7 @@ func TestVersion(t *testing.T) {
 }
 
 func TestNoArgsShowsUsage(t *testing.T) {
-	code, _, errOut := exec(t, "")
+	code, _, errOut := runCLI(t, "")
 	if code != exitUsage {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
@@ -45,7 +45,7 @@ func TestNoArgsShowsUsage(t *testing.T) {
 }
 
 func TestUnknownCommand(t *testing.T) {
-	code, _, errOut := exec(t, "", "nope")
+	code, _, errOut := runCLI(t, "", "nope")
 	if code != exitUsage {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
@@ -59,7 +59,7 @@ func tokenPayload() string {
 		`{"a":"0123456789abcdef0123456789abcdef","t":"01a22cb2-831a-148f-9271-8ffda4985dc0","s":"topsecret"}`))
 }
 
-type stubRegistrar struct {
+type fakeRegistrar struct {
 	result *register.Result
 	err    error
 	token  *register.NodeToken
@@ -68,19 +68,20 @@ type stubRegistrar struct {
 	calls  int
 }
 
-func (s *stubRegistrar) RegisterNode(_ context.Context, token *register.NodeToken, key []byte, device register.DeviceInfo) (*register.Result, error) {
-	s.calls++
-	s.token = token
-	s.key = key
-	s.device = device
-	return s.result, s.err
+func (f *fakeRegistrar) RegisterNode(_ context.Context, token *register.NodeToken, key []byte, device register.DeviceInfo) (*register.Result, error) {
+	f.calls++
+	f.token = token
+	f.key = key
+	f.device = device
+	return f.result, f.err
 }
 
-func stubRegistration(t *testing.T, stub *stubRegistrar) func() {
+// useRegistrar replaces the registrar seams and returns a restore function.
+func useRegistrar(t *testing.T, registrar *fakeRegistrar) func() {
 	t.Helper()
 
 	origRegistrar, origIdentity := newRegistrar, generateIdentity
-	newRegistrar = func() nodeRegistrar { return stub }
+	newRegistrar = func() nodeRegistrar { return registrar }
 	generateIdentity = func() (*register.KeyPair, error) {
 		return &register.KeyPair{
 			PrivateKeyPKCS8: []byte("private-key"),
@@ -109,25 +110,25 @@ func successResult() *register.Result {
 
 func TestRegisterCreatesNode(t *testing.T) {
 	dir := t.TempDir()
-	stub := &stubRegistrar{result: successResult()}
-	defer stubRegistration(t, stub)()
+	fake := &fakeRegistrar{result: successResult()}
+	defer useRegistrar(t, fake)()
 
 	uuid := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-	code, out, errOut := exec(t, tokenPayload(), "register", "--uuid", uuid, "--dir", dir, "--name", "fw1")
+	code, out, errOut := runCLI(t, tokenPayload(), "register", "--uuid", uuid, "--dir", dir, "--name", "fw1")
 	if code != exitOK {
 		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut)
 	}
 	if !strings.Contains(out, "registered") {
 		t.Errorf("stdout = %q", out)
 	}
-	if stub.calls != 1 {
-		t.Fatalf("registrar calls = %d, want 1", stub.calls)
+	if fake.calls != 1 {
+		t.Fatalf("registrar calls = %d, want 1", fake.calls)
 	}
-	if stub.device.Name != "fw1" {
-		t.Errorf("device name = %q", stub.device.Name)
+	if fake.device.Name != "fw1" {
+		t.Errorf("device name = %q", fake.device.Name)
 	}
-	if string(stub.key) != "public-key" {
-		t.Errorf("public key forwarded = %q", stub.key)
+	if string(fake.key) != "public-key" {
+		t.Errorf("public key forwarded = %q", fake.key)
 	}
 
 	path := filepath.Join(dir, uuid+".json")
@@ -164,23 +165,23 @@ func TestRegisterCreatesNode(t *testing.T) {
 
 func TestRegisterInvalidToken(t *testing.T) {
 	dir := t.TempDir()
-	stub := &stubRegistrar{result: successResult()}
-	defer stubRegistration(t, stub)()
+	fake := &fakeRegistrar{result: successResult()}
+	defer useRegistrar(t, fake)()
 
-	code, _, errOut := exec(t, "not-a-token", "register", "--uuid", "x", "--dir", dir)
+	code, _, errOut := runCLI(t, "not-a-token", "register", "--uuid", "x", "--dir", dir)
 	if code != exitError {
 		t.Fatalf("exit = %d, want %d", code, exitError)
 	}
 	if !strings.Contains(errOut, "invalid node token") {
 		t.Errorf("unexpected error %q", errOut)
 	}
-	if stub.calls != 0 {
+	if fake.calls != 0 {
 		t.Error("registrar was called with an invalid token")
 	}
 }
 
 func TestRegisterRequiresUUID(t *testing.T) {
-	code, _, errOut := exec(t, tokenPayload(), "register", "--dir", t.TempDir())
+	code, _, errOut := runCLI(t, tokenPayload(), "register", "--dir", t.TempDir())
 	if code != exitUsage {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
@@ -191,10 +192,10 @@ func TestRegisterRequiresUUID(t *testing.T) {
 
 func TestRegisterPropagatesAPIError(t *testing.T) {
 	dir := t.TempDir()
-	stub := &stubRegistrar{err: errors.New("cloudflare api: http 409")}
-	defer stubRegistration(t, stub)()
+	fake := &fakeRegistrar{err: errors.New("cloudflare api: http 409")}
+	defer useRegistrar(t, fake)()
 
-	code, _, errOut := exec(t, tokenPayload(), "register", "--uuid", "x", "--dir", dir)
+	code, _, errOut := runCLI(t, tokenPayload(), "register", "--uuid", "x", "--dir", dir)
 	if code != exitError {
 		t.Fatalf("exit = %d, want %d", code, exitError)
 	}
@@ -210,21 +211,21 @@ func TestRegisterFromTokenFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	stub := &stubRegistrar{result: successResult()}
-	defer stubRegistration(t, stub)()
+	fake := &fakeRegistrar{result: successResult()}
+	defer useRegistrar(t, fake)()
 
-	code, _, errOut := exec(t, "", "register", "--uuid", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+	code, _, errOut := runCLI(t, "", "register", "--uuid", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
 		"--dir", dir, "--token-file", tokenPath)
 	if code != exitOK {
 		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut)
 	}
-	if stub.token == nil || stub.token.AccountTag != "0123456789abcdef0123456789abcdef" {
+	if fake.token == nil || fake.token.AccountTag != "0123456789abcdef0123456789abcdef" {
 		t.Errorf("token was not parsed from the file")
 	}
 }
 
 func TestDaemonRequiresConfig(t *testing.T) {
-	code, _, errOut := exec(t, "", "daemon")
+	code, _, errOut := runCLI(t, "", "daemon")
 	if code != exitUsage {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
@@ -247,10 +248,10 @@ func TestDaemonLoadsNode(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	restore := stubPlatform(t)
+	restore := usePlatform(t)
 	defer restore()
 
-	code, out, _ := exec(t, "", "daemon", "--config", filepath.Join(dir, node.UUID+".json"))
+	code, out, _ := runCLI(t, "", "daemon", "--config", filepath.Join(dir, node.UUID+".json"))
 	if code != exitOK {
 		t.Fatalf("exit = %d, want %d", code, exitOK)
 	}
@@ -279,7 +280,7 @@ func TestDaemonFailsWithoutDevice(t *testing.T) {
 	}
 	defer func() { newDevice = orig }()
 
-	code, _, errOut := exec(t, "", "daemon", "--config", filepath.Join(dir, node.UUID+".json"))
+	code, _, errOut := runCLI(t, "", "daemon", "--config", filepath.Join(dir, node.UUID+".json"))
 	if code != exitError {
 		t.Fatalf("exit = %d, want %d", code, exitError)
 	}
@@ -289,7 +290,7 @@ func TestDaemonFailsWithoutDevice(t *testing.T) {
 }
 
 func TestServiceStatusEmpty(t *testing.T) {
-	code, out, _ := exec(t, "", "service", "status", "--dir", t.TempDir())
+	code, out, _ := runCLI(t, "", "service", "status", "--dir", t.TempDir())
 	if code != exitOK {
 		t.Fatalf("exit = %d, want %d", code, exitOK)
 	}
@@ -312,7 +313,7 @@ func TestServiceStatusListsNodes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	code, out, _ := exec(t, "", "service", "status", "--dir", dir)
+	code, out, _ := runCLI(t, "", "service", "status", "--dir", dir)
 	if code != exitOK {
 		t.Fatalf("exit = %d, want %d", code, exitOK)
 	}
@@ -322,7 +323,7 @@ func TestServiceStatusListsNodes(t *testing.T) {
 }
 
 func TestServiceStartWithoutNodes(t *testing.T) {
-	code, out, _ := exec(t, "", "service", "start", "--dir", t.TempDir())
+	code, out, _ := runCLI(t, "", "service", "start", "--dir", t.TempDir())
 	if code != exitOK {
 		t.Fatalf("exit = %d, want %d", code, exitOK)
 	}
@@ -332,7 +333,7 @@ func TestServiceStartWithoutNodes(t *testing.T) {
 }
 
 func TestServiceUnknownAction(t *testing.T) {
-	code, _, errOut := exec(t, "", "service", "wat", "--dir", t.TempDir())
+	code, _, errOut := runCLI(t, "", "service", "wat", "--dir", t.TempDir())
 	if code != exitUsage {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
@@ -341,31 +342,31 @@ func TestServiceUnknownAction(t *testing.T) {
 	}
 }
 
-// stubDevice satisfies tun.Device without touching the system.
-type stubDevice struct{ name string }
+// fakeDevice satisfies tun.Device without touching the system.
+type fakeDevice struct{ name string }
 
-func (d *stubDevice) Name() string             { return d.name }
-func (d *stubDevice) MTU() int                 { return 1280 }
-func (d *stubDevice) Read([]byte) (int, error) { return 0, io.EOF }
-func (d *stubDevice) Write([]byte) error       { return nil }
-func (d *stubDevice) Close() error             { return nil }
+func (d *fakeDevice) Name() string             { return d.name }
+func (d *fakeDevice) MTU() int                 { return 1280 }
+func (d *fakeDevice) Read([]byte) (int, error) { return 0, io.EOF }
+func (d *fakeDevice) Write([]byte) error       { return nil }
+func (d *fakeDevice) Close() error             { return nil }
 
-type stubDialer struct{}
+type fakeDialer struct{}
 
-func (d *stubDialer) Dial(context.Context) (tunnel.Conn, error) {
+func (d *fakeDialer) Dial(context.Context) (tunnel.Conn, error) {
 	return nil, errors.New("no network in tests")
 }
 
-func stubPlatform(t *testing.T) func() {
+func usePlatform(t *testing.T) func() {
 	t.Helper()
 
 	origDevice, origDialer, origMaintain := newDevice, newDialer, maintain
 
 	newDevice = func(_, _, ifName string, _ int) (tun.Device, error) {
-		return &stubDevice{name: ifName}, nil
+		return &fakeDevice{name: ifName}, nil
 	}
 	newDialer = func(tunnel.Endpoint) (tunnel.Dialer, error) {
-		return &stubDialer{}, nil
+		return &fakeDialer{}, nil
 	}
 	maintain = func(context.Context, tunnel.Config) error { return nil }
 

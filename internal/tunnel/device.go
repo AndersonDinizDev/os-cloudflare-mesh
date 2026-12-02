@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// Configuration errors returned by Maintain.
 var (
 	ErrNoDialer   = errors.New("tunnel: dialer is required")
 	ErrNoDevice   = errors.New("tunnel: device is required")
@@ -36,8 +37,11 @@ type Dialer interface {
 const DatagramHeadroom = 1
 
 const (
+	// DefaultInitialDelay is the first reconnect delay after a failure.
 	DefaultInitialDelay = 5 * time.Second
-	DefaultMaxDelay     = 60 * time.Second
+
+	// DefaultMaxDelay caps the reconnect backoff.
+	DefaultMaxDelay = 60 * time.Second
 
 	// DefaultProbeInterval keeps the node connection alive: the edge drops it
 	// when the session carries no packet for about half a minute.
@@ -55,7 +59,9 @@ type Config struct {
 	InitialDelay    time.Duration
 	MaxDelay        time.Duration
 	AlwaysReconnect bool
-	Logf            func(format string, args ...any)
+
+	// Logf receives human readable progress messages. A nil Logf discards them.
+	Logf func(format string, args ...any)
 }
 
 func (c *Config) applyDefaults() {

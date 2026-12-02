@@ -12,6 +12,8 @@ import (
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/config"
 )
 
+// ListNodes loads every node configuration in dir. A missing directory yields
+// no nodes and no error.
 func ListNodes(dir string) ([]*config.Node, error) {
 	if dir == "" {
 		dir = config.NodesDir
@@ -39,13 +41,16 @@ func ListNodes(dir string) ([]*config.Node, error) {
 	return nodes, nil
 }
 
+// Status is the lifecycle state reported for a node.
 type Status string
 
+// Node lifecycle states.
 const (
 	StatusRunning Status = "running"
 	StatusStopped Status = "stopped"
 )
 
+// PIDAlive reports whether pid names a live process.
 func PIDAlive(pid int) bool {
 	if pid <= 0 {
 		return false
@@ -57,6 +62,8 @@ func PIDAlive(pid int) bool {
 	return process.Signal(syscall.Signal(0)) == nil
 }
 
+// ReadPID returns the PID stored in path, or 0 when the file is missing or
+// unreadable.
 func ReadPID(path string) int {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -69,6 +76,7 @@ func ReadPID(path string) int {
 	return pid
 }
 
+// NodeStatus reports whether the node daemon is running.
 func NodeStatus(node *config.Node) Status {
 	pid := ReadPID(node.PIDFile)
 	if pid == 0 {

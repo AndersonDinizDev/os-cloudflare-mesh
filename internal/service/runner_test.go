@@ -213,10 +213,11 @@ func TestRunnerStartAll(t *testing.T) {
 }
 
 func TestRunnerStartAllEmpty(t *testing.T) {
+	dir := t.TempDir()
 	fake := newFakeSystem()
-	r := fake.runner(t, t.TempDir())
+	r := fake.runner(t, dir)
 
-	summary, err := r.StartAll(t.TempDir())
+	summary, err := r.StartAll(dir)
 	if err != nil {
 		t.Fatalf("StartAll() error = %v", err)
 	}

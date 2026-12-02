@@ -7,16 +7,19 @@ import (
 )
 
 func TestIfNameDeterministic(t *testing.T) {
-	cases := map[string]string{
-		"11111111-2222-3333-4444-5555555555a1": "cfm21921",
-		"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee": "cfm61166",
-		"00000000-0000-0000-0000-000000000000": "cfm0",
-		"short":                                "cfm0",
+	cases := []struct {
+		uuid string
+		want string
+	}{
+		{"11111111-2222-3333-4444-5555555555a1", "cfm21921"},
+		{"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "cfm61166"},
+		{"00000000-0000-0000-0000-000000000000", "cfm0"},
+		{"short", "cfm0"},
 	}
 
-	for uuid, want := range cases {
-		if got := IfName(uuid); got != want {
-			t.Errorf("IfName(%q) = %q, want %q", uuid, got, want)
+	for _, tc := range cases {
+		if got := IfName(tc.uuid); got != tc.want {
+			t.Errorf("IfName(%q) = %q, want %q", tc.uuid, got, tc.want)
 		}
 	}
 }
