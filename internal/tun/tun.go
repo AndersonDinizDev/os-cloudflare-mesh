@@ -63,3 +63,39 @@ func validateName(name string) error {
 	}
 	return nil
 }
+
+const maxNameAttempts = 10
+
+func uniqueName(base string, exists func(string) bool) string {
+	prefix, number, ok := splitName(base)
+	if !ok {
+		return base
+	}
+
+	for i := 0; i <= maxNameAttempts; i++ {
+		candidate := prefix + strconv.Itoa(number+i)
+		if len(candidate) > MaxIfNameLen {
+			continue
+		}
+		if !exists(candidate) {
+			return candidate
+		}
+	}
+	return base
+}
+
+func splitName(name string) (prefix string, number int, ok bool) {
+	i := len(name)
+	for i > 0 && name[i-1] >= '0' && name[i-1] <= '9' {
+		i--
+	}
+	if i == len(name) {
+		return "", 0, false
+	}
+
+	number, err := strconv.Atoi(name[i:])
+	if err != nil {
+		return "", 0, false
+	}
+	return name[:i], number, true
+}

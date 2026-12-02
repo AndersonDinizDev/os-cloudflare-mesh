@@ -53,6 +53,51 @@ func TestValidateName(t *testing.T) {
 	}
 }
 
+func TestUniqueNameKeepsFreeName(t *testing.T) {
+	got := uniqueName("cfm100", func(string) bool { return false })
+	if got != "cfm100" {
+		t.Errorf("uniqueName() = %q, want the requested name", got)
+	}
+}
+
+func TestUniqueNameSkipsUsedNames(t *testing.T) {
+	taken := map[string]bool{"cfm100": true, "cfm101": true}
+	exists := func(name string) bool { return taken[name] }
+
+	if got := uniqueName("cfm100", exists); got != "cfm102" {
+		t.Errorf("uniqueName() = %q, want cfm102", got)
+	}
+}
+
+func TestUniqueNameWithoutNumericSuffix(t *testing.T) {
+	got := uniqueName("cfm", func(string) bool { return true })
+	if got != "cfm" {
+		t.Errorf("uniqueName() = %q, want the name unchanged", got)
+	}
+}
+
+func TestSplitName(t *testing.T) {
+	cases := []struct {
+		name   string
+		prefix string
+		number int
+		ok     bool
+	}{
+		{"cfm12", "cfm", 12, true},
+		{"cfm0", "cfm", 0, true},
+		{"cfm", "", 0, false},
+		{"cfm12a", "", 0, false},
+	}
+
+	for _, tc := range cases {
+		prefix, number, ok := splitName(tc.name)
+		if prefix != tc.prefix || number != tc.number || ok != tc.ok {
+			t.Errorf("splitName(%q) = (%q, %d, %t), want (%q, %d, %t)",
+				tc.name, prefix, number, ok, tc.prefix, tc.number, tc.ok)
+		}
+	}
+}
+
 func TestNewRejectsBadInput(t *testing.T) {
 	if _, err := New("", "", "cfm;bad", 1280); !errors.Is(err, ErrInvalidName) {
 		t.Errorf("New() with invalid name: error = %v, want ErrInvalidName", err)

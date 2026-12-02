@@ -3,6 +3,7 @@
 package tun
 
 import (
+	"context"
 	"encoding/binary"
 	"fmt"
 	"net"
@@ -10,6 +11,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -18,6 +20,30 @@ import (
 const tunSIFHead = 0x80047460
 
 const afHeaderLen = 4
+
+const staleDestroyTimeout = 3 * time.Second
+
+func interfaceExists(name string) bool {
+	_, err := net.InterfaceByName(name)
+	return err == nil
+}
+
+func destroyStale() {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return
+	}
+
+	for _, iface := range ifaces {
+		if !strings.HasPrefix(iface.Name, IfNamePrefix) || iface.Flags&net.FlagUp != 0 {
+			continue
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), staleDestroyTimeout)
+		_ = exec.CommandContext(ctx, "ifconfig", iface.Name, "destroy").Run()
+		cancel()
+	}
+}
 
 type freebsdDevice struct {
 	fd   *os.File
@@ -58,6 +84,8 @@ func newPlatform(clientIPv4, clientIPv6, ifName string, mtu int) (Device, error)
 		return fail("TUNSIFHEAD on %s: %w", created, err)
 	}
 
+	destroyStale()
+	ifName = uniqueName(ifName, interfaceExists)
 	if err := exec.Command("ifconfig", created, "name", ifName).Run(); err != nil {
 		return fail("rename %s to %s: %w", created, ifName, err)
 	}
@@ -122,7 +150,8 @@ func parseIPv6(value string) (address string, prefix int, err error) {
 }
 
 func (d *freebsdDevice) Name() string { return d.name }
-func (d *freebsdDevice) MTU() int     { return d.mtu }
+
+func (d *freebsdDevice) MTU() int { return d.mtu }
 
 func (d *freebsdDevice) Read(buf []byte) (int, error) {
 	staging := d.pool.Get().(*[]byte)
