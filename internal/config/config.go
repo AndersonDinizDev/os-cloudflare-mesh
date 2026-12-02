@@ -64,7 +64,6 @@ type Node struct {
 	DeviceName       string       `json:"device_name"`
 	MTU              int          `json:"mtu"`
 	ReconnectSeconds int          `json:"reconnect_delay_seconds"`
-	AlwaysReconnect  bool         `json:"always_reconnect"`
 	PIDFile          string       `json:"pid_file"`
 	Registration     Registration `json:"registration"`
 

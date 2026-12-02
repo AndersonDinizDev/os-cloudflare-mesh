@@ -232,6 +232,10 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
+	logf := func(format string, args ...any) {
+		fmt.Fprintf(stderr, "cfmesh: "+format+"\n", args...)
+	}
+
 	dialer, err := newDialer(tunnel.Endpoint{
 		HostV4:         node.Registration.EndpointV4,
 		HostV6:         node.Registration.EndpointV6,
@@ -243,6 +247,7 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 		PinnedKeyPEM:   node.Registration.PeerPublicKey,
 		PrivateKeyDER:  privateKey,
 		CertificateDER: certificate,
+		Logf:           logf,
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
@@ -271,9 +276,7 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 		LocalV4:      node.Registration.ClientIPv4,
 		MTU:          node.MTU,
 		InitialDelay: time.Duration(node.ReconnectSeconds) * time.Second,
-		Logf: func(format string, args ...any) {
-			fmt.Fprintf(stderr, "cfmesh: "+format+"\n", args...)
-		},
+		Logf:         logf,
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
