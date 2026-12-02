@@ -45,7 +45,6 @@ func NewClient(accountTag, deviceID, deviceToken string) *Client {
 // Report is the tunnel state sent with each telemetry call.
 type Report struct {
 	Connected       bool
-	Mode            string
 	HandshakeMS     int64
 	BytesSent       uint64
 	BytesReceived   uint64
@@ -85,16 +84,12 @@ func (c *Client) Send(ctx context.Context, report Report) error {
 	if report.Connected {
 		status = "Connected"
 	}
-	mode := report.Mode
-	if mode == "" {
-		mode = "warp"
-	}
 
 	body := deviceState{
 		Timestamp:          time.Now().UTC().Format(time.RFC3339Nano),
 		AccountID:          c.AccountTag,
 		Status:             status,
-		Mode:               mode,
+		Mode:               "warp",
 		AlwaysOn:           true,
 		RegID:              c.DeviceID,
 		ClientVersion:      version.Agent,

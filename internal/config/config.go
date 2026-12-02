@@ -71,10 +71,6 @@ type Node struct {
 	path string
 }
 
-// Path returns the file the node was loaded from, or an empty string when the
-// node was never saved or loaded.
-func (n *Node) Path() string { return n.path }
-
 // ConfigPath returns the file this node is read from.
 func (n *Node) ConfigPath() string {
 	if n.path != "" {

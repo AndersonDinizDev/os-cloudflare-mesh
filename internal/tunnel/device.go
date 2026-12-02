@@ -50,15 +50,14 @@ const (
 
 // Config describes one tunnel to maintain.
 type Config struct {
-	Dialer          Dialer
-	Device          Device
-	Stats           *Stats
-	LocalV4         string
-	ProbeInterval   time.Duration
-	MTU             int
-	InitialDelay    time.Duration
-	MaxDelay        time.Duration
-	AlwaysReconnect bool
+	Dialer        Dialer
+	Device        Device
+	Stats         *Stats
+	LocalV4       string
+	ProbeInterval time.Duration
+	MTU           int
+	InitialDelay  time.Duration
+	MaxDelay      time.Duration
 
 	// Logf receives human readable progress messages. A nil Logf discards them.
 	Logf func(format string, args ...any)

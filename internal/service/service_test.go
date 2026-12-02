@@ -9,11 +9,15 @@ import (
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/config"
 )
 
-func writeNode(t *testing.T, dir string) *config.Node {
+// newTestNode writes a node configuration to dir and returns it reloaded, so
+// callers exercise the same code path as the daemon.
+func newTestNode(t *testing.T, dir string) *config.Node {
 	t.Helper()
+
 	node := &config.Node{
 		UUID:       "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
 		DeviceName: "test",
+		PIDFile:    filepath.Join(dir, "cfmesh.pid"),
 		Registration: config.Registration{
 			ID:         "t.01",
 			EndpointV4: "162.159.197.2",
@@ -22,12 +26,17 @@ func writeNode(t *testing.T, dir string) *config.Node {
 	if err := node.Save(dir); err != nil {
 		t.Fatalf("config.Node.Save(%q) error = %v, want nil", dir, err)
 	}
-	return node
+
+	loaded, err := config.Load(filepath.Join(dir, node.UUID+".json"))
+	if err != nil {
+		t.Fatalf("config.Load(%q) error = %v, want nil", node.UUID+".json", err)
+	}
+	return loaded
 }
 
 func TestListNodes(t *testing.T) {
 	dir := t.TempDir()
-	writeNode(t, dir)
+	newTestNode(t, dir)
 
 	nodes, err := ListNodes(dir)
 	if err != nil {

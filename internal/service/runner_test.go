@@ -63,29 +63,6 @@ func (f *fakeSystem) runner(t *testing.T, dir string) *Runner {
 	return r
 }
 
-func newTestNode(t *testing.T, dir string) *config.Node {
-	t.Helper()
-
-	node := &config.Node{
-		UUID:       "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-		DeviceName: "test",
-		PIDFile:    filepath.Join(dir, "cfmesh.pid"),
-		Registration: config.Registration{
-			ID:         "t.01",
-			EndpointV4: "162.159.197.2",
-		},
-	}
-	if err := node.Save(dir); err != nil {
-		t.Fatal(err)
-	}
-
-	loaded, err := config.Load(filepath.Join(dir, node.UUID+".json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return loaded
-}
-
 func TestRunnerStartBuildsDaemonCommand(t *testing.T) {
 	dir := t.TempDir()
 	fake := newFakeSystem()
@@ -175,25 +152,6 @@ func TestRunnerStopWhenNotRunning(t *testing.T) {
 	}
 	if len(fake.signals) != 0 {
 		t.Errorf("signals = %v, want none", fake.signals)
-	}
-}
-
-func TestRunnerRestart(t *testing.T) {
-	dir := t.TempDir()
-	fake := newFakeSystem()
-	r := fake.runner(t, dir)
-	node := newTestNode(t, dir)
-
-	if err := r.Start(node); err != nil {
-		t.Fatal(err)
-	}
-	fake.alive[4242] = false
-
-	if err := r.Restart(node); err != nil {
-		t.Fatalf("Runner.Restart(%q) error = %v, want nil", node.UUID, err)
-	}
-	if len(fake.commands) != 2 {
-		t.Errorf("commands = %d, want 2", len(fake.commands))
 	}
 }
 

@@ -120,14 +120,6 @@ func (r *Runner) Stop(node *config.Node) error {
 	return nil
 }
 
-// Restart stops and starts one node.
-func (r *Runner) Restart(node *config.Node) error {
-	if err := r.Stop(node); err != nil {
-		return err
-	}
-	return r.Start(node)
-}
-
 // StartAll starts every node in dir and joins the reported results.
 func (r *Runner) StartAll(dir string) (string, error) {
 	return r.applyAll(dir, "started", r.Start)

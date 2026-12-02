@@ -25,7 +25,6 @@ const (
 // Device is one open TUN interface.
 type Device interface {
 	Name() string
-	MTU() int
 	Read(buf []byte) (int, error)
 	Write(pkt []byte) error
 	Close() error

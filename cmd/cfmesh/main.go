@@ -42,7 +42,10 @@ Usage:
 
 const defaultBinaryPath = "/usr/local/sbin/cfmesh"
 
-const telemetryInterval = 30 * time.Second
+const (
+	telemetryInterval = 30 * time.Second
+	registerTimeout   = 60 * time.Second
+)
 
 // Seams replaced in tests.
 var (
@@ -116,7 +119,7 @@ func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), registerTimeout)
 	defer cancel()
 
 	info := host.Read()
@@ -267,7 +270,7 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 		Stats:        stats,
 		LocalV4:      node.Registration.ClientIPv4,
 		MTU:          node.MTU,
-		InitialDelay: reconnectDelay(node.ReconnectSeconds),
+		InitialDelay: time.Duration(node.ReconnectSeconds) * time.Second,
 		Logf: func(format string, args ...any) {
 			fmt.Fprintf(stderr, "cfmesh: "+format+"\n", args...)
 		},
@@ -384,18 +387,12 @@ func decodeBase64(value string) ([]byte, error) {
 	return base64.StdEncoding.DecodeString(value)
 }
 
+// firstPort returns the first advertised port, or 0 to use the endpoint default.
 func firstPort(ports []int) int {
 	if len(ports) == 0 {
-		return tunnel.DefaultPort
+		return 0
 	}
 	return ports[0]
-}
-
-func reconnectDelay(seconds int) time.Duration {
-	if seconds <= 0 {
-		return tunnel.DefaultInitialDelay
-	}
-	return time.Duration(seconds) * time.Second
 }
 
 func writePID(path string) error {

@@ -346,7 +346,6 @@ func TestServiceUnknownAction(t *testing.T) {
 type fakeDevice struct{ name string }
 
 func (d *fakeDevice) Name() string             { return d.name }
-func (d *fakeDevice) MTU() int                 { return 1280 }
 func (d *fakeDevice) Read([]byte) (int, error) { return 0, io.EOF }
 func (d *fakeDevice) Write([]byte) error       { return nil }
 func (d *fakeDevice) Close() error             { return nil }

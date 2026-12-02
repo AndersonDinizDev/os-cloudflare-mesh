@@ -49,7 +49,6 @@ func destroyStale() {
 type freebsdDevice struct {
 	fd   *os.File
 	name string
-	mtu  int
 	pool sync.Pool
 }
 
@@ -69,7 +68,7 @@ func newPlatform(clientIPv4, clientIPv6, ifName string, mtu int) (Device, error)
 		return nil, fmt.Errorf("open /dev/%s: %w", created, err)
 	}
 
-	dev := &freebsdDevice{fd: fd, name: created, mtu: mtu}
+	dev := &freebsdDevice{fd: fd, name: created}
 	dev.pool.New = func() any {
 		buf := make([]byte, mtu+afHeaderLen)
 		return &buf
@@ -151,8 +150,6 @@ func parseIPv6(value string) (address string, prefix int, err error) {
 }
 
 func (d *freebsdDevice) Name() string { return d.name }
-
-func (d *freebsdDevice) MTU() int { return d.mtu }
 
 func (d *freebsdDevice) Read(buf []byte) (int, error) {
 	staging := d.pool.Get().(*[]byte)
