@@ -12,9 +12,6 @@ import (
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/config"
 )
 
-// ErrNotImplemented marks behaviour scheduled for a later phase.
-var ErrNotImplemented = errors.New("not implemented yet")
-
 func ListNodes(dir string) ([]*config.Node, error) {
 	if dir == "" {
 		dir = config.NodesDir
@@ -45,10 +42,8 @@ func ListNodes(dir string) ([]*config.Node, error) {
 type Status string
 
 const (
-	StatusRunning  Status = "running"
-	StatusStopped  Status = "stopped"
-	StatusDisabled Status = "disabled"
-	StatusUnknown  Status = "unknown"
+	StatusRunning Status = "running"
+	StatusStopped Status = "stopped"
 )
 
 func PIDAlive(pid int) bool {
