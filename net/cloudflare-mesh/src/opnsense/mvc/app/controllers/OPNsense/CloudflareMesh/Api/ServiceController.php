@@ -29,13 +29,23 @@
 namespace OPNsense\CloudflareMesh\Api;
 
 use OPNsense\Base\ApiMutableServiceControllerBase;
+use OPNsense\CloudflareMesh\CloudflareMesh;
 use OPNsense\Core\Backend;
 
 class ServiceController extends ApiMutableServiceControllerBase
 {
     protected static $internalServiceClass = '\OPNsense\CloudflareMesh\CloudflareMesh';
-    protected static $internalServiceEnabled = 'general.enabled';
     protected static $internalServiceName = 'cloudflaremesh';
+
+    protected function serviceEnabled()
+    {
+        foreach ((new CloudflareMesh())->nodes->node->iterateItems() as $node) {
+            if ((string)$node->enabled === '1') {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public function reconfigureAction()
     {

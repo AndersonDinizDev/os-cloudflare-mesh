@@ -37,6 +37,7 @@
     <field>
         <type>header</type>
         <label>Tunnel</label>
+        <advanced>true</advanced>
     </field>
     <field>
         <id>node.mtu</id>

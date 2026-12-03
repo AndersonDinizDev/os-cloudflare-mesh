@@ -578,3 +578,70 @@ func TestServiceStartUnknownNode(t *testing.T) {
 		t.Errorf("unexpected error %q", errOut)
 	}
 }
+
+func TestRegisterJSON(t *testing.T) {
+	dir := t.TempDir()
+	stub := &fakeRegistrar{result: successResult()}
+	defer useRegistrar(t, stub)()
+
+	uuid := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+	code, out, errOut := runCLI(t, tokenPayload(), "register", "--uuid", uuid, "--dir", dir, "--json")
+	if code != exitOK {
+		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut)
+	}
+
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(out), &payload); err != nil {
+		t.Fatalf("register --json output is not JSON: %v (%q)", err, out)
+	}
+	if payload["status"] != "ok" || payload["uuid"] != uuid {
+		t.Errorf("payload = %v, want status ok and uuid %q", payload, uuid)
+	}
+	if payload["ipv4"] != "100.96.0.2" {
+		t.Errorf("payload ipv4 = %v, want %q", payload["ipv4"], "100.96.0.2")
+	}
+}
+
+func TestRegisterJSONError(t *testing.T) {
+	dir := t.TempDir()
+	stub := &fakeRegistrar{err: errors.New("cloudflare api: http 409")}
+	defer useRegistrar(t, stub)()
+
+	code, out, _ := runCLI(t, tokenPayload(), "register", "--uuid", "x", "--dir", dir, "--json")
+	if code != exitError {
+		t.Fatalf("exit = %d, want %d", code, exitError)
+	}
+
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(out), &payload); err != nil {
+		t.Fatalf("register --json error output is not JSON: %v (%q)", err, out)
+	}
+	if payload["status"] != "failed" {
+		t.Errorf("status = %v, want failed", payload["status"])
+	}
+	if message, _ := payload["message"].(string); !strings.Contains(message, "409") {
+		t.Errorf("message = %q, want it to contain 409", message)
+	}
+}
+
+func TestUnregisterJSON(t *testing.T) {
+	dir := t.TempDir()
+	setStateDir(t, t.TempDir())
+	node := newStatusNode(t, dir)
+
+	stub := &stubUnregisterer{}
+	stubUnregistration(t, stub)
+
+	code, out, errOut := runCLI(t, "", "unregister", "--uuid", node.UUID, "--dir", dir, "--json")
+	if code != exitOK {
+		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut)
+	}
+
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(out), &payload); err != nil {
+		t.Fatalf("unregister --json output is not JSON: %v (%q)", err, out)
+	}
+	if payload["status"] != "ok" || payload["uuid"] != node.UUID {
+		t.Errorf("payload = %v, want status ok and uuid %q", payload, node.UUID)
+	}
+}

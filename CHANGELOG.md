@@ -25,6 +25,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - Node model now holds name, description, enabled, MTU, reconnect delay and a
   volatile token that is never written to `config.xml`; the settings page
   lists the nodes in a grid with add, edit, delete and enable/disable.
+- The page is named **Nodes**, enablement is per node (the global switch was
+  removed) and the MTU/reconnect options only appear in advanced mode.
 - Saving a node with a token enrolls it immediately: the token goes to a
   `0600` temporary file, `cfmesh register` runs through configd and the file
   is deleted in a `finally`. A failed enrollment keeps the node saved and
@@ -32,6 +34,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - The service reconciles from the model: only enabled and registered nodes are
   started, disabled or orphaned replicas are stopped, on apply, boot, WAN
   change and VPN events.
+- `cfmesh register --json` and `cfmesh unregister --json` return a machine
+  readable result; the GUI uses it to show the real Cloudflare error instead of
+  an empty message when enrollment fails.
 - Daemons now log to syslog (tag `cfmesh`) in addition to the per-node file, so
   the plugin log page shows the tunnel output.
 - The status page shows interface, Mesh address, connection state, handshake

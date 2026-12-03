@@ -3,12 +3,6 @@
     <version>0.2.0</version>
     <description>Cloudflare Mesh node settings</description>
     <items>
-        <general>
-            <enabled type="BooleanField">
-                <Default>0</Default>
-                <Required>Y</Required>
-            </enabled>
-        </general>
         <nodes>
             <node type="ArrayField">
                 <enabled type="BooleanField">

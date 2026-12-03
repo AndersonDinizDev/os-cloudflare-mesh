@@ -63,11 +63,9 @@ if ($action === 'stop') {
 }
 
 $desired = [];
-if ($model->isEnabled()) {
-    foreach ($model->nodes->node->iterateItems() as $uuid => $node) {
-        if ((string)$node->enabled === '1') {
-            $desired[$uuid] = true;
-        }
+foreach ($model->nodes->node->iterateItems() as $uuid => $node) {
+    if ((string)$node->enabled === '1') {
+        $desired[$uuid] = true;
     }
 }
 

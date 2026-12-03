@@ -33,11 +33,6 @@ use OPNsense\Core\Backend;
 
 class CloudflareMesh extends BaseModel
 {
-    public function isEnabled()
-    {
-        return (string)$this->general->enabled === '1';
-    }
-
     public function isRegistered($uuid)
     {
         return is_file('/usr/local/etc/cloudflaremesh/nodes/' . $uuid . '.json');
@@ -95,6 +90,14 @@ class CloudflareMesh extends BaseModel
             @unlink($tokenPath);
         }
 
+        $decoded = json_decode($output, true);
+        if (is_array($decoded) && isset($decoded['status'])) {
+            return [
+                'status' => $decoded['status'] === 'ok' ? 'ok' : 'failed',
+                'message' => (string)($decoded['message'] ?? ''),
+            ];
+        }
+
         if (strpos($output, 'registered') === false) {
             return ['status' => 'failed', 'message' => $output];
         }
@@ -104,6 +107,15 @@ class CloudflareMesh extends BaseModel
     public function unregisterNode($uuid)
     {
         $output = trim((new Backend())->configdpRun('cloudflaremesh unregister', [$uuid]));
+
+        $decoded = json_decode($output, true);
+        if (is_array($decoded) && isset($decoded['status'])) {
+            return [
+                'status' => $decoded['status'] === 'ok' ? 'ok' : 'failed',
+                'message' => (string)($decoded['message'] ?? ''),
+            ];
+        }
+
         if (strpos($output, 'unregistered') === false) {
             return ['status' => 'failed', 'message' => $output];
         }

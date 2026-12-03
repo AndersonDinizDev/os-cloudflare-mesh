@@ -28,17 +28,19 @@
 
 function cloudflaremesh_enabled()
 {
-    return (new \OPNsense\CloudflareMesh\CloudflareMesh())->isEnabled();
+    $model = new \OPNsense\CloudflareMesh\CloudflareMesh();
+    foreach ($model->nodes->node->iterateItems() as $node) {
+        if ((string)$node->enabled === '1') {
+            return true;
+        }
+    }
+    return false;
 }
 
 function cloudflaremesh_services()
 {
     $services = [];
     $model = new \OPNsense\CloudflareMesh\CloudflareMesh();
-
-    if (!$model->isEnabled()) {
-        return $services;
-    }
 
     foreach ($model->nodes->node->iterateItems() as $uuid => $node) {
         if ((string)$node->enabled !== '1') {

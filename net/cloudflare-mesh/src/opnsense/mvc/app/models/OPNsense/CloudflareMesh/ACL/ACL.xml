@@ -1,6 +1,6 @@
 <acl>
     <page-vpn-cloudflaremesh>
-        <name>VPN: Cloudflare Mesh: Settings</name>
+        <name>VPN: Cloudflare Mesh: Nodes</name>
         <patterns>
             <pattern>ui/cloudflaremesh/*</pattern>
             <pattern>api/cloudflaremesh/settings/*</pattern>

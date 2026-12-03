@@ -53,6 +53,7 @@ class SettingsController extends ApiMutableModelControllerBase
             $row['connected'] = $entry !== null && !empty($entry['connected']);
             $row['interface'] = $entry['interface'] ?? '';
             $row['last_error'] = $entry['last_error'] ?? '';
+            unset($row['token']);
         }
         unset($row);
 

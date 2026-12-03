@@ -1,8 +1,6 @@
 <script>
     $(document).ready(function() {
-        mapDataToFormUI({'frmSettings': '/api/cloudflaremesh/settings/get'}).done(function() {
-            updateServiceControlUI('cloudflaremesh');
-        });
+        updateServiceControlUI('cloudflaremesh');
 
         $("#node-grid").UIBootgrid(
             {
@@ -33,15 +31,6 @@
         });
 
         $("#reconfigureAct").SimpleActionButton({
-            onPreAction: function() {
-                var dfObj = new $.Deferred();
-                saveFormToEndpoint("/api/cloudflaremesh/settings/set", 'frmSettings', function() {
-                    dfObj.resolve();
-                }, true, function() {
-                    dfObj.reject();
-                });
-                return dfObj;
-            },
             onAction: function() {
                 updateServiceControlUI('cloudflaremesh');
                 $("#node-grid").bootgrid('reload');
@@ -67,10 +56,6 @@
         });
     });
 </script>
-
-<div class="content-box">
-    {{ partial("layout_partials/base_form", ['fields': formSettings, 'id': 'frmSettings']) }}
-</div>
 
 <div class="content-box">
     <table id="node-grid" class="table table-condensed table-hover table-striped table-responsive" data-editDialog="dialogNode">

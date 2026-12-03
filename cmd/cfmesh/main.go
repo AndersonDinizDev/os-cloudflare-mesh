@@ -40,8 +40,8 @@ const usageText = `cfmesh — Cloudflare Mesh backend for OPNsense
 
 Usage:
   cfmesh version
-  cfmesh register --uuid <uuid> [--name <device-name>] [--mtu 1300] [--token-file <path>]
-  cfmesh unregister --uuid <uuid> [--dir <nodes-dir>]
+  cfmesh register --uuid <uuid> [--name <device-name>] [--mtu 1300] [--token-file <path>] [--json]
+  cfmesh unregister --uuid <uuid> [--dir <nodes-dir>] [--json]
   cfmesh daemon --config <path>
   cfmesh status [--json] [--uuid <uuid>] [--dir <nodes-dir>]
   cfmesh service <start|stop|restart|status> [--uuid <uuid>] [--dir <nodes-dir>] [--json]
@@ -115,6 +115,7 @@ func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	mtu := fs.Int("mtu", config.DefaultMTU, "interface MTU")
 	tokenFile := fs.String("token-file", "", "file holding the node token (reads stdin when empty)")
 	dir := fs.String("dir", config.NodesDir, "directory for node configurations")
+	asJSON := fs.Bool("json", false, "print a machine readable result")
 
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
@@ -126,14 +127,12 @@ func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	token, err := readToken(*tokenFile, stdin)
 	if err != nil {
-		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
-		return exitError
+		return reportFailure(stdout, stderr, *asJSON, err)
 	}
 
 	identity, err := generateIdentity()
 	if err != nil {
-		fmt.Fprintf(stderr, "cfmesh: generate identity: %v\n", err)
-		return exitError
+		return reportFailure(stdout, stderr, *asJSON, fmt.Errorf("generate identity: %w", err))
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), registerTimeout)
@@ -149,8 +148,7 @@ func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		MachineID:    info.MachineID,
 	})
 	if err != nil {
-		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
-		return exitError
+		return reportFailure(stdout, stderr, *asJSON, err)
 	}
 
 	if !result.IsConnector {
@@ -183,12 +181,24 @@ func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	if err := node.Save(*dir); err != nil {
-		fmt.Fprintf(stderr, "cfmesh: save configuration: %v\n", err)
-		return exitError
+		return reportFailure(stdout, stderr, *asJSON, fmt.Errorf("save configuration: %w", err))
 	}
 
-	fmt.Fprintf(stdout, "node %s registered: id=%s ipv4=%s ipv6=%s endpoint=%s\n",
+	message := fmt.Sprintf("node %s registered: id=%s ipv4=%s ipv6=%s endpoint=%s",
 		node.UUID, short(result.RegistrationID), result.ClientIPv4, result.ClientIPv6, result.EndpointV4)
+
+	if *asJSON {
+		return writeJSON(stdout, stderr, map[string]any{
+			"status":   "ok",
+			"message":  message,
+			"uuid":     node.UUID,
+			"ipv4":     result.ClientIPv4,
+			"ipv6":     result.ClientIPv6,
+			"endpoint": result.EndpointV4,
+		})
+	}
+
+	fmt.Fprintln(stdout, message)
 	return exitOK
 }
 
@@ -197,6 +207,7 @@ func runUnregister(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	uuid := fs.String("uuid", "", "node UUID used for the configuration file")
 	dir := fs.String("dir", config.NodesDir, "directory for node configurations")
+	asJSON := fs.Bool("json", false, "print a machine readable result")
 
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
@@ -208,34 +219,64 @@ func runUnregister(args []string, stdout, stderr io.Writer) int {
 
 	node, err := loadNode(*dir, *uuid)
 	if err != nil {
-		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
-		return exitError
+		return reportFailure(stdout, stderr, *asJSON, err)
 	}
 
 	if pid := service.ReadPID(node.PIDFile); pid > 0 && service.PIDAlive(pid) {
-		fmt.Fprintf(stderr, "cfmesh: node %s is running (pid %d), stop it first\n", node.UUID, pid)
-		return exitError
+		return reportFailure(stdout, stderr, *asJSON,
+			fmt.Errorf("node %s is running (pid %d), stop it first", node.UUID, pid))
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
 	if err := newUnregisterer().UnregisterNode(ctx, node.Registration.ID, node.Registration.DeviceToken); err != nil {
-		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
-		return exitError
+		return reportFailure(stdout, stderr, *asJSON, err)
 	}
 
 	if err := os.Remove(node.ConfigPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
-		fmt.Fprintf(stderr, "cfmesh: remove node file: %v\n", err)
-		return exitError
+		return reportFailure(stdout, stderr, *asJSON, fmt.Errorf("remove node file: %w", err))
 	}
 	if err := state.Remove(state.Path(stateDir, node.UUID)); err != nil {
-		fmt.Fprintf(stderr, "cfmesh: remove state file: %v\n", err)
-		return exitError
+		return reportFailure(stdout, stderr, *asJSON, fmt.Errorf("remove state file: %w", err))
+	}
+
+	if *asJSON {
+		return writeJSON(stdout, stderr, map[string]any{
+			"status":  "ok",
+			"message": fmt.Sprintf("node %s unregistered", node.UUID),
+			"uuid":    node.UUID,
+		})
 	}
 
 	fmt.Fprintf(stdout, "node %s unregistered\n", node.UUID)
 	return exitOK
+}
+
+func reportFailure(stdout, stderr io.Writer, asJSON bool, err error) int {
+	if asJSON {
+		return writeJSON(stdout, stderr, map[string]any{
+			"status":  "failed",
+			"message": err.Error(),
+		})
+	}
+
+	fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+	return exitError
+}
+
+func writeJSON(stdout, stderr io.Writer, payload map[string]any) int {
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+		return exitError
+	}
+
+	fmt.Fprintln(stdout, string(encoded))
+	if payload["status"] == "ok" {
+		return exitOK
+	}
+	return exitError
 }
 
 func readToken(path string, stdin io.Reader) (*register.NodeToken, error) {
