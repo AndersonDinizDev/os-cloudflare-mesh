@@ -21,6 +21,12 @@ Plugin nativo do [OPNsense](https://opnsense.org) para conectar o firewall à re
 
 A GUI da v1 fica **100% em inglês**, por decisão de escopo. As strings já seguem o padrão do OPNsense (`gettext` no PHP, `lang._` no Volt, labels nos forms XML), então a tradução pt-BR entra depois que o plugin for aceito no tree oficial, sem refatoração.
 
+## Rotas e firewall
+
+- **Painel da Cloudflare:** as rotas CIDR das sub-redes que o nó deve alcançar (ex.: `192.168.1.0/24` → nó). O OPNsense não cria essas rotas.
+- **Rota local da Mesh:** o daemon adiciona automaticamente `100.96.0.0/12` via interface `cfmN` ao subir e remove ao parar, como o cliente oficial da Cloudflare. Não é necessário criar gateway ou rota estática na mão.
+- **Firewall:** as regras na interface `cfmN` decidem o que pode entrar e sair. O OPNsense bloqueia por padrão uma interface nova.
+
 ## Estrutura
 
 O repositório segue o padrão de [opnsense/plugins](https://github.com/opnsense/plugins):

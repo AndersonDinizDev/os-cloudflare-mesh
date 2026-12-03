@@ -403,8 +403,8 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 		}).Run(runCtx)
 	}()
 
-	fmt.Fprintf(stdout, "node %s: interface %s up, connecting to %s\n",
-		node.UUID, device.Name(), node.Registration.EndpointV4)
+	fmt.Fprintf(stdout, "node %s: interface %s up, mesh route %s, connecting to %s\n",
+		node.UUID, device.Name(), tun.MeshRange, node.Registration.EndpointV4)
 
 	err = maintain(ctx, tunnel.Config{
 		Dialer:       dialer,

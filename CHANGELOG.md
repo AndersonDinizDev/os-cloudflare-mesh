@@ -37,6 +37,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - `cfmesh register --json` and `cfmesh unregister --json` return a machine
   readable result; the GUI uses it to show the real Cloudflare error instead of
   an empty message when enrollment fails.
+- The daemon adds the Mesh route `100.96.0.0/12` to the TUN on start and
+  removes it on stop, like the NetBird agent and the official Cloudflare
+  client; firewall rules remain an OPNsense decision.
 - Daemons now log to syslog (tag `cfmesh`) in addition to the per-node file, so
   the plugin log page shows the tunnel output.
 - The status page shows interface, Mesh address, connection state, handshake

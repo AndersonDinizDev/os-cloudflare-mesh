@@ -18,6 +18,7 @@ var (
 const (
 	IfNamePrefix = "cfm"
 	MaxIfNameLen = 15
+	MeshRange    = "100.96.0.0/12"
 
 	maxNameAttempts = 10
 )

@@ -47,9 +47,10 @@ func destroyStale() {
 }
 
 type freebsdDevice struct {
-	fd   *os.File
-	name string
-	pool sync.Pool
+	fd         *os.File
+	name       string
+	routeOwned bool
+	pool       sync.Pool
 }
 
 func newPlatform(clientIPv4, clientIPv6, ifName string, mtu int) (Device, error) {
@@ -117,7 +118,29 @@ func newPlatform(clientIPv4, clientIPv6, ifName string, mtu int) (Device, error)
 		return fail("bring up %s: %w", ifName, err)
 	}
 
+	owned, err := addMeshRoute(ifName)
+	if err != nil {
+		return fail("mesh route: %w", err)
+	}
+	dev.routeOwned = owned
+
 	return dev, nil
+}
+
+func addMeshRoute(ifName string) (bool, error) {
+	out, err := exec.Command("/sbin/route", "add", "-net", MeshRange, "-interface", ifName).CombinedOutput()
+	if err == nil {
+		return true, nil
+	}
+	if !strings.Contains(string(out), "File exists") {
+		return false, fmt.Errorf("route add %s: %w (%s)", MeshRange, err, strings.TrimSpace(string(out)))
+	}
+
+	current, getErr := exec.Command("/sbin/route", "-n", "get", "100.96.0.1").CombinedOutput()
+	if getErr == nil && strings.Contains(string(current), "interface: "+ifName) {
+		return true, nil
+	}
+	return false, fmt.Errorf("route %s already exists on another interface (%s)", MeshRange, strings.TrimSpace(string(current)))
 }
 
 func parseIPv4(value string) (address, netmask string, err error) {
@@ -193,6 +216,9 @@ func (d *freebsdDevice) Write(pkt []byte) error {
 }
 
 func (d *freebsdDevice) Close() error {
+	if d.routeOwned {
+		_ = exec.Command("/sbin/route", "delete", "-net", MeshRange, "-interface", d.name).Run()
+	}
 	_ = exec.Command("ifconfig", d.name, "down").Run()
 	return d.fd.Close()
 }
