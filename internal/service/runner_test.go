@@ -78,7 +78,7 @@ func TestRunnerStartBuildsDaemonCommand(t *testing.T) {
 	}
 	got := fake.commands[0]
 	want := []string{"/usr/sbin/daemon", "-o", filepath.Join(dir, "log", "cfmesh-"+node.UUID+".log"),
-		"/usr/local/sbin/cfmesh", "daemon", "--config", node.ConfigPath()}
+		"-S", "-T", "cfmesh", "/usr/local/sbin/cfmesh", "daemon", "--config", node.ConfigPath()}
 	if len(got) != len(want) {
 		t.Fatalf("daemon command = %v, want %v", got, want)
 	}

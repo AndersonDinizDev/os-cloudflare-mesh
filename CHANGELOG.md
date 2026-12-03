@@ -25,6 +25,21 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - Node model now holds name, description, enabled, MTU, reconnect delay and a
   volatile token that is never written to `config.xml`; the settings page
   lists the nodes in a grid with add, edit, delete and enable/disable.
+- Saving a node with a token enrolls it immediately: the token goes to a
+  `0600` temporary file, `cfmesh register` runs through configd and the file
+  is deleted in a `finally`. A failed enrollment keeps the node saved and
+  shows the error, so the user can edit the node and paste the token again.
+- The service reconciles from the model: only enabled and registered nodes are
+  started, disabled or orphaned replicas are stopped, on apply, boot, WAN
+  change and VPN events.
+- Daemons now log to syslog (tag `cfmesh`) in addition to the per-node file, so
+  the plugin log page shows the tunnel output.
+- The status page shows interface, Mesh address, connection state, handshake
+  age, counters and the last error per node, refreshed every 5 seconds.
+- Deleting a node stops its daemon and removes the Cloudflare replica before
+  dropping the configuration.
+- Package removal stops the daemons and deletes the node keys from
+  `/usr/local/etc/cloudflaremesh` and the runtime state files.
   `pkg-descr`, `plugins.inc.d` hooks, configd actions and template targets.
 - Menu entry under VPN, three ACL pages (view, administration, log).
 - Syslog facility `cloudflaremesh` filtering the `cfmesh` program.

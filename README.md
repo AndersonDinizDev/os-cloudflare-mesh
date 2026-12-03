@@ -2,7 +2,7 @@
 
 Plugin nativo do [OPNsense](https://opnsense.org) para conectar o firewall à rede privada **Cloudflare Mesh** como **nó** (participante que anuncia rotas CIDR), usando MASQUE/QUIC (Connect-IP).
 
-> **Status: Fase 0 concluída.** O esqueleto do plugin, o binário `cfmesh` (version/register/daemon/service) e os testes base estão no repositório. Registro pela API e túnel MASQUE entram nas fases 1 e 2. Escopo, arquitetura e fases em [PLANO.md](PLANO.md).
+> **Status: Fase F em andamento.** O daemon `cfmesh` está validado em FreeBSD e o plugin já tem modelo, grade, registro pela GUI e página de status. Escopo, arquitetura e fases em [PLANO.md](PLANO.md).
 
 ## O que o plugin fará
 
@@ -17,13 +17,18 @@ Plugin nativo do [OPNsense](https://opnsense.org) para conectar o firewall à re
 - Conta Cloudflare com Zero Trust ativo (plano Free atende)
 - Perfil de dispositivo em **MASQUE**
 
+## Idioma
+
+A GUI da v1 fica **100% em inglês**, por decisão de escopo. As strings já seguem o padrão do OPNsense (`gettext` no PHP, `lang._` no Volt, labels nos forms XML), então a tradução pt-BR entra depois que o plugin for aceito no tree oficial, sem refatoração.
+
 ## Estrutura
 
 O repositório segue o padrão de [opnsense/plugins](https://github.com/opnsense/plugins):
 
 ```
 net/cloudflare-mesh/     # plugin (Makefile, pkg-descr, src/)
-go/                      # daemon MASQUE (empacotado como port FreeBSD)
+cmd/cfmesh/              # binário
+internal/                # daemon MASQUE, TUN, registro, serviço, estado
 Mk/plugins.mk            # regras de empacotamento
 ```
 

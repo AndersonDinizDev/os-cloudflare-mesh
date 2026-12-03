@@ -1,0 +1,5 @@
+#!/bin/sh
+
+if [ -x /usr/local/sbin/cfmesh ]; then
+	/usr/local/sbin/cfmesh service stop >/dev/null 2>&1
+fi

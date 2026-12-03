@@ -29,11 +29,84 @@
 namespace OPNsense\CloudflareMesh;
 
 use OPNsense\Base\BaseModel;
+use OPNsense\Core\Backend;
 
-/**
- * Class CloudflareMesh
- * @package OPNsense\CloudflareMesh
- */
 class CloudflareMesh extends BaseModel
 {
+    public function isEnabled()
+    {
+        return (string)$this->general->enabled === '1';
+    }
+
+    public function isRegistered($uuid)
+    {
+        return is_file('/usr/local/etc/cloudflaremesh/nodes/' . $uuid . '.json');
+    }
+
+    public function status()
+    {
+        $raw = trim((new Backend())->configdRun('cloudflaremesh status-json'));
+        $decoded = json_decode($raw, true);
+        $result = [];
+        if (!is_array($decoded) || !isset($decoded['nodes']) || !is_array($decoded['nodes'])) {
+            return $result;
+        }
+        foreach ($decoded['nodes'] as $entry) {
+            if (isset($entry['uuid']) && is_string($entry['uuid'])) {
+                $result[$entry['uuid']] = $entry;
+            }
+        }
+        return $result;
+    }
+
+    public function registerNode($uuid, $token)
+    {
+        $node = $this->getNodeByReference('nodes.node.' . $uuid);
+        if ($node === null) {
+            return ['status' => 'failed', 'message' => gettext('Node not found.')];
+        }
+
+        if ($this->isRegistered($uuid)) {
+            (new Backend())->configdpRun('cloudflaremesh stop-node', [$uuid]);
+            $removed = $this->unregisterNode($uuid);
+            if ($removed['status'] !== 'ok') {
+                return $removed;
+            }
+        }
+
+        $tokenPath = tempnam(sys_get_temp_dir(), 'cfmesh-token-');
+        if ($tokenPath === false) {
+            return ['status' => 'failed', 'message' => gettext('Could not create the temporary token file.')];
+        }
+        @chmod($tokenPath, 0600);
+        if (file_put_contents($tokenPath, trim($token)) === false) {
+            @unlink($tokenPath);
+            return ['status' => 'failed', 'message' => gettext('Could not write the temporary token file.')];
+        }
+
+        try {
+            $output = trim((new Backend())->configdpRun('cloudflaremesh register', [
+                $uuid,
+                (string)$node->name,
+                (string)$node->mtu,
+                $tokenPath,
+            ]));
+        } finally {
+            @unlink($tokenPath);
+        }
+
+        if (strpos($output, 'registered') === false) {
+            return ['status' => 'failed', 'message' => $output];
+        }
+        return ['status' => 'ok', 'message' => $output];
+    }
+
+    public function unregisterNode($uuid)
+    {
+        $output = trim((new Backend())->configdpRun('cloudflaremesh unregister', [$uuid]));
+        if (strpos($output, 'unregistered') === false) {
+            return ['status' => 'failed', 'message' => $output];
+        }
+        return ['status' => 'ok', 'message' => $output];
+    }
 }

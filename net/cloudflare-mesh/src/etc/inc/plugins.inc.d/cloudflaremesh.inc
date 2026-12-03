@@ -28,41 +28,68 @@
 
 function cloudflaremesh_enabled()
 {
-    $model = new \OPNsense\CloudflareMesh\CloudflareMesh();
-    return (string)$model->general->enabled === '1';
+    return (new \OPNsense\CloudflareMesh\CloudflareMesh())->isEnabled();
 }
 
 function cloudflaremesh_services()
 {
     $services = [];
+    $model = new \OPNsense\CloudflareMesh\CloudflareMesh();
 
-    if (!cloudflaremesh_enabled()) {
+    if (!$model->isEnabled()) {
         return $services;
     }
 
-    $services[] = [
-        'description' => gettext('Cloudflare Mesh'),
-        'configd' => [
-            'restart' => ['cloudflaremesh restart'],
-            'start' => ['cloudflaremesh start'],
-            'stop' => ['cloudflaremesh stop'],
-        ],
-        'name' => 'cloudflaremesh',
-        // One daemon per node; the supervisor owns this file (phase 2).
-        'pidfile' => '/var/run/cfmesh.pid',
-    ];
+    foreach ($model->nodes->node->iterateItems() as $uuid => $node) {
+        if ((string)$node->enabled !== '1') {
+            continue;
+        }
+        $services[] = [
+            'description' => sprintf('%s %s', gettext('Cloudflare Mesh'), htmlspecialchars((string)$node->name)),
+            'configd' => [
+                'start' => ['cloudflaremesh start-node ' . $uuid],
+                'restart' => ['cloudflaremesh restart-node ' . $uuid],
+                'stop' => ['cloudflaremesh stop-node ' . $uuid],
+            ],
+            'name' => 'cloudflaremesh',
+            'id' => $uuid,
+            'pidfile' => '/var/run/cfmesh-' . $uuid . '.pid',
+        ];
+    }
 
     return $services;
 }
 
 function cloudflaremesh_devices()
 {
+    $model = new \OPNsense\CloudflareMesh\CloudflareMesh();
+    $names = [];
+
+    foreach ($model->nodes->node->iterateItems() as $uuid => $node) {
+        $statePath = '/var/run/cfmesh-' . $uuid . '.state.json';
+        if (!is_file($statePath)) {
+            continue;
+        }
+        $state = json_decode((string)@file_get_contents($statePath), true);
+        $interface = is_array($state) ? ($state['interface'] ?? '') : '';
+        if ($interface === '') {
+            continue;
+        }
+        $name = (string)$node->name;
+        $names[$interface] = [
+            'descr' => sprintf('%s (Cloudflare Mesh - %s)', $interface, $name),
+            'ifdescr' => $name,
+            'name' => $interface,
+        ];
+    }
+
     return [[
         'configurable' => false,
         'pattern' => '^cfm',
         'spoofmac' => false,
         'type' => 'cloudflaremesh',
         'volatile' => true,
+        'names' => $names,
     ]];
 }
 
@@ -73,20 +100,28 @@ function cloudflaremesh_syslog()
     ];
 }
 
+function cloudflaremesh_xmlrpc_sync()
+{
+    return [[
+        'description' => gettext('Cloudflare Mesh'),
+        'section' => 'OPNsense.CloudflareMesh',
+        'id' => 'cloudflaremesh',
+        'services' => ['cloudflaremesh'],
+    ]];
+}
+
 function cloudflaremesh_configure()
 {
     return [
         'bootup' => ['cloudflaremesh_configure_do'],
         'newwanip' => ['cloudflaremesh_configure_do'],
+        'vpn' => ['cloudflaremesh_configure_do'],
     ];
 }
 
 function cloudflaremesh_configure_do($verbose = false)
 {
-    if (!cloudflaremesh_enabled()) {
-        return;
-    }
-
-    service_log('Starting Cloudflare Mesh...', $verbose);
-    (new \OPNsense\Core\Backend())->configdRun('cloudflaremesh start');
+    service_log('Configuring Cloudflare Mesh...', $verbose);
+    configd_run('cloudflaremesh configure');
+    service_log("done.\n", $verbose);
 }

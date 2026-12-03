@@ -71,7 +71,7 @@ func (r *Runner) Start(node *config.Node) error {
 	}
 
 	logFile := filepath.Join(r.LogDir, "cfmesh-"+node.UUID+".log")
-	args := []string{"-o", logFile, r.Binary, "daemon", "--config", node.ConfigPath()}
+	args := []string{"-o", logFile, "-S", "-T", "cfmesh", r.Binary, "daemon", "--config", node.ConfigPath()}
 
 	if err := r.run(r.DaemonPath, args...); err != nil {
 		return fmt.Errorf("service: start %s: %w", node.UUID, err)

@@ -33,7 +33,7 @@ class IndexController extends \OPNsense\Base\IndexController
     public function indexAction()
     {
         $this->view->pick('OPNsense/CloudflareMesh/index');
+        $this->view->formSettings = $this->getForm('settings');
         $this->view->formDialogNode = $this->getForm('dialogNode');
-        $this->view->formGridNode = $this->getFormGrid('dialogNode');
     }
 }

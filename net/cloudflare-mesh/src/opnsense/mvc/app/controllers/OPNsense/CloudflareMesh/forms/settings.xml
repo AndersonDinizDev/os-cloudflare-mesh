@@ -1,0 +1,12 @@
+<form>
+    <field>
+        <type>header</type>
+        <label>General</label>
+    </field>
+    <field>
+        <id>settings.general.enabled</id>
+        <label>Enable</label>
+        <type>checkbox</type>
+        <help>Start the enabled Cloudflare Mesh nodes with the system and reconnect after a WAN change.</help>
+    </field>
+</form>
