@@ -22,6 +22,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   node file only after the API accepts the removal.
 - Tunnel statistics expose the last dial or pump error until the next
   successful connection.
+- Node model now holds name, description, enabled, MTU, reconnect delay and a
+  volatile token that is never written to `config.xml`; the settings page
+  lists the nodes in a grid with add, edit, delete and enable/disable.
   `pkg-descr`, `plugins.inc.d` hooks, configd actions and template targets.
 - Menu entry under VPN, three ACL pages (view, administration, log).
 - Syslog facility `cloudflaremesh` filtering the `cfmesh` program.

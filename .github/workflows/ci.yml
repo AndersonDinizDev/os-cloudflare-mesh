@@ -65,6 +65,10 @@ jobs:
         run: |
           find net -name '*.php' -print0 | xargs -0 -n1 -- php -l
 
+      - name: xmllint
+        run: |
+          find net -name '*.xml' -print0 | xargs -0 -n1 -- xmllint --noout
+
   layout:
     name: plugin layout
     runs-on: ubuntu-latest
@@ -81,7 +85,12 @@ jobs:
             net/cloudflare-mesh/src/opnsense/service/conf/actions.d/actions_cloudflaremesh.conf \
             net/cloudflare-mesh/src/opnsense/service/templates/OPNsense/CloudflareMesh/+TARGETS \
             net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/CloudflareMesh.xml \
+            net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/CloudflareMesh.php \
             net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/ACL/ACL.xml \
-            net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/Menu/Menu.xml; do
+            net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/Menu/Menu.xml \
+            net/cloudflare-mesh/src/opnsense/mvc/app/controllers/OPNsense/CloudflareMesh/IndexController.php \
+            net/cloudflare-mesh/src/opnsense/mvc/app/controllers/OPNsense/CloudflareMesh/forms/dialogNode.xml \
+            net/cloudflare-mesh/src/opnsense/mvc/app/controllers/OPNsense/CloudflareMesh/Api/SettingsController.php \
+            net/cloudflare-mesh/src/opnsense/mvc/app/views/OPNsense/CloudflareMesh/index.volt; do
             test -f "$f" || { echo "missing: $f"; exit 1; }
           done

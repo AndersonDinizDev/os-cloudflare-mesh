@@ -1,0 +1,55 @@
+<form>
+    <field>
+        <id>node.enabled</id>
+        <label>Enabled</label>
+        <type>checkbox</type>
+        <help>Start this node with the service.</help>
+        <grid_view>
+            <width>6em</width>
+            <type>boolean</type>
+            <formatter>rowtoggle</formatter>
+        </grid_view>
+    </field>
+    <field>
+        <id>node.name</id>
+        <label>Name</label>
+        <type>text</type>
+        <help>Name shown in the Cloudflare panel and in the interface description.</help>
+    </field>
+    <field>
+        <id>node.description</id>
+        <label>Description</label>
+        <type>text</type>
+        <help>Local description for this node.</help>
+        <grid_view>
+            <visible>false</visible>
+        </grid_view>
+    </field>
+    <field>
+        <id>node.token</id>
+        <label>Node token</label>
+        <type>password</type>
+        <help>Paste the node token generated in the Cloudflare panel. It is used once to enroll the node and is never stored in the configuration.</help>
+        <grid_view>
+            <visible>false</visible>
+        </grid_view>
+    </field>
+    <field>
+        <type>header</type>
+        <label>Tunnel</label>
+    </field>
+    <field>
+        <id>node.mtu</id>
+        <label>MTU</label>
+        <type>text</type>
+        <help>Interface MTU. The Cloudflare One Client uses 1300.</help>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>node.reconnect</id>
+        <label>Reconnect delay</label>
+        <type>text</type>
+        <help>Initial delay in seconds before the daemon retries a lost connection. The delay grows up to 60 seconds.</help>
+        <advanced>true</advanced>
+    </field>
+</form>
