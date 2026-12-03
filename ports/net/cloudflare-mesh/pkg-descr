@@ -1,0 +1,9 @@
+Cloudflare Mesh node daemon.
+
+cfmesh registers the host as a Cloudflare Mesh node using MASQUE/QUIC
+(Connect-IP), creates a TUN interface and forwards the announced CIDR
+routes.
+
+The OPNsense plugin os-cloudflare-mesh manages this daemon through configd.
+
+WWW: https://github.com/AndersonDinizDev/os-cloudflare-mesh

@@ -2,7 +2,7 @@
 
 Plugin nativo do [OPNsense](https://opnsense.org) para conectar o firewall à rede privada **Cloudflare Mesh** como **nó** (participante que anuncia rotas CIDR), usando MASQUE/QUIC (Connect-IP).
 
-> **Status: Fase F em andamento.** O daemon `cfmesh` está validado em FreeBSD e o plugin já tem modelo, grade, registro pela GUI e página de status. Escopo, arquitetura e fases em [PLANO.md](PLANO.md).
+> **Status: Fase G em andamento.** As fases A–F estão validadas em laboratório; o empacotamento FreeBSD/OPNsense está em construção. Escopo, arquitetura e fases em [PLANO.md](PLANO.md).
 
 ## O que o plugin fará
 
@@ -21,7 +21,7 @@ O botão **Stop** do widget de serviço é temporário: boot, mudança de WAN e 
 
 ## Requisitos
 
-- OPNsense 25.x ou superior (FreeBSD 14, amd64)
+- OPNsense 26.7 (FreeBSD 15.1, amd64)
 - Conta Cloudflare com Zero Trust ativo (plano Free atende)
 - Perfil de dispositivo em **MASQUE**
 
@@ -41,10 +41,26 @@ O repositório segue o padrão de [opnsense/plugins](https://github.com/opnsense
 
 ```
 net/cloudflare-mesh/     # plugin (Makefile, pkg-descr, src/)
+ports/net/cloudflare-mesh/ # port FreeBSD do daemon
 cmd/cfmesh/              # binário
 internal/                # daemon MASQUE, TUN, registro, serviço, estado
 Mk/plugins.mk            # regras de empacotamento
 ```
+
+## Pacotes
+
+O projeto gera dois pacotes:
+
+- `cloudflare-mesh-0.2.0.pkg` — daemon, construído pelo port `net/cloudflare-mesh`;
+- `os-cloudflare-mesh-0.2_1.pkg` — plugin, dependente do pacote do port.
+
+Os dois ficam no mesmo repositório `pkg`. Num OPNsense com o repositório configurado:
+
+```sh
+pkg install os-cloudflare-mesh
+```
+
+O plugin não contém o binário; o `pkg` instala o daemon como dependência.
 
 ## Licença
 

@@ -4,7 +4,7 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-03
 
 ### Added
 
@@ -81,6 +81,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   reconnect loop.
 - CI: gofmt, `go vet`, `go test -race`, golangci-lint, `php -l` and a plugin
   layout check.
+
+### Packaging
+
+- Added the FreeBSD port `net/cloudflare-mesh` and the plugin build scaffold
+  (`Scripts/`, `Templates/`), so the daemon and the plugin are built as two
+  packages instead of a manual file copy.
+- The plugin package is versioned 0.2; the daemon dependency is enabled once
+  the port package is published.
 
 ### Changed
 

@@ -1,4 +1,6 @@
-# Copyright (c) 2025 Franco Fichtner <franco@opnsense.org>
+#!/bin/sh
+
+# Copyright (c) 2015-2026 Franco Fichtner <franco@opnsense.org>
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -23,6 +25,11 @@
 # OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 # SUCH DAMAGE.
 
-# This file merely exists on the development
-# branch to force plugins to development mode:
-PLUGIN_DEVEL?=		yes
+set -e
+
+VERSION=$(git describe --abbrev=0 --always ${1})
+REVISION=$(git rev-list ${VERSION}.. --count)
+HASH=$(git rev-parse --short=9 HEAD)
+TREE=$(git rev-parse 'HEAD^{tree}')
+
+echo ${VERSION} ${REVISION} ${HASH} ${TREE}
