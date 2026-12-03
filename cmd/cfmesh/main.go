@@ -40,7 +40,7 @@ const usageText = `cfmesh — Cloudflare Mesh backend for OPNsense
 
 Usage:
   cfmesh version
-  cfmesh register --uuid <uuid> [--name <device-name>] [--mtu 1300] [--token-file <path>] [--json]
+  cfmesh register --uuid <uuid> [--name <device-name>] [--ifname cfm0] [--mtu 1300] [--token-file <path>] [--json]
   cfmesh unregister --uuid <uuid> [--dir <nodes-dir>] [--json]
   cfmesh daemon --config <path>
   cfmesh status [--json] [--uuid <uuid>] [--dir <nodes-dir>]
@@ -112,6 +112,7 @@ func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	uuid := fs.String("uuid", "", "node UUID used for the configuration file")
 	name := fs.String("name", "OPNsense", "device name reported to Cloudflare")
+	ifname := fs.String("ifname", "", "TUN interface name (default derived from the UUID)")
 	mtu := fs.Int("mtu", config.DefaultMTU, "interface MTU")
 	tokenFile := fs.String("token-file", "", "file holding the node token (reads stdin when empty)")
 	dir := fs.String("dir", config.NodesDir, "directory for node configurations")
@@ -156,9 +157,10 @@ func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	node := &config.Node{
-		UUID:       *uuid,
-		DeviceName: *name,
-		MTU:        *mtu,
+		UUID:          *uuid,
+		DeviceName:    *name,
+		InterfaceName: *ifname,
+		MTU:           *mtu,
 		Registration: config.Registration{
 			ID:             result.RegistrationID,
 			AccountTag:     result.AccountTag,
@@ -318,7 +320,11 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
-	device, err := newDevice(node.Registration.ClientIPv4, node.Registration.ClientIPv6, tun.IfName(node.UUID), node.MTU)
+	ifName := node.InterfaceName
+	if ifName == "" {
+		ifName = tun.IfName(node.UUID)
+	}
+	device, err := newDevice(node.Registration.ClientIPv4, node.Registration.ClientIPv6, ifName, node.MTU)
 	if err != nil {
 		fmt.Fprintf(stderr, "cfmesh: create interface: %v\n", err)
 		return exitError

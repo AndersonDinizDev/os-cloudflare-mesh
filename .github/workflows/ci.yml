@@ -86,10 +86,11 @@ jobs:
             net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/CloudflareMesh.xml \
             net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/CloudflareMesh.php \
             net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/ACL/ACL.xml \
+            net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/Migrations/M0_3_0.php \
             net/cloudflare-mesh/src/opnsense/mvc/app/models/OPNsense/CloudflareMesh/Menu/Menu.xml \
             net/cloudflare-mesh/src/opnsense/mvc/app/controllers/OPNsense/CloudflareMesh/IndexController.php \
             net/cloudflare-mesh/src/opnsense/mvc/app/controllers/OPNsense/CloudflareMesh/StatusController.php \
-            net/cloudflare-mesh/src/opnsense/mvc/app/controllers/OPNsense/CloudflareMesh/forms/dialogNode.xml \
+            net/cloudflare-mesh/src/opnsense/mvc/app/controllers/OPNsense/CloudflareMesh/forms/node.xml \
             net/cloudflare-mesh/src/opnsense/mvc/app/controllers/OPNsense/CloudflareMesh/Api/SettingsController.php \
             net/cloudflare-mesh/src/opnsense/mvc/app/controllers/OPNsense/CloudflareMesh/Api/ServiceController.php \
             net/cloudflare-mesh/src/opnsense/mvc/app/controllers/OPNsense/CloudflareMesh/Api/StatusController.php \

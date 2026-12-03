@@ -29,90 +29,49 @@
 namespace OPNsense\CloudflareMesh\Api;
 
 use OPNsense\Base\ApiMutableModelControllerBase;
-use OPNsense\CloudflareMesh\CloudflareMesh;
 use OPNsense\Core\Backend;
 
 class SettingsController extends ApiMutableModelControllerBase
 {
-    protected static $internalModelName = 'settings';
+    protected static $internalModelName = 'cloudflaremesh';
     protected static $internalModelClass = '\OPNsense\CloudflareMesh\CloudflareMesh';
 
-    public function searchNodeAction()
+    public function setAction()
     {
-        $result = $this->searchBase('nodes.node', null, 'name');
-        if (!isset($result['rows']) || !is_array($result['rows'])) {
-            return $result;
-        }
-
-        $model = new CloudflareMesh();
-        $status = $model->status();
-        foreach ($result['rows'] as &$row) {
-            $uuid = $row['uuid'] ?? '';
-            $entry = $status[$uuid] ?? null;
-            $row['registered'] = $model->isRegistered($uuid);
-            $row['connected'] = $entry !== null && !empty($entry['connected']);
-            $row['interface'] = $entry['interface'] ?? '';
-            $row['last_error'] = $entry['last_error'] ?? '';
-            unset($row['token']);
-        }
-        unset($row);
-
-        return $result;
-    }
-
-    public function getNodeAction($uuid = null)
-    {
-        return $this->getBase('node', 'nodes.node', $uuid);
-    }
-
-    public function addNodeAction()
-    {
-        $result = $this->addBase('node', 'nodes.node');
-        return $this->finishNodeSave($result, $this->request->getPost('node'), $result['uuid'] ?? '');
-    }
-
-    public function setNodeAction($uuid = null)
-    {
-        $result = $this->setBase('node', 'nodes.node', $uuid);
-        return $this->finishNodeSave($result, $this->request->getPost('node'), $uuid);
-    }
-
-    public function delNodeAction($uuid)
-    {
-        $model = $this->getModel();
-        $backend = new Backend();
-
-        foreach (array_filter(array_map('trim', explode(',', (string)$uuid))) as $item) {
-            if (!$model->isRegistered($item)) {
-                continue;
-            }
-            $backend->configdpRun('cloudflaremesh stop-node', [$item]);
-            $result = $model->unregisterNode($item);
-            if ($result['status'] !== 'ok') {
-                return ['result' => 'failed', 'message' => $result['message']];
-            }
-        }
-
-        return $this->delBase('nodes.node', $uuid);
-    }
-
-    public function toggleNodeAction($uuid, $enabled = null)
-    {
-        return $this->toggleBase('nodes.node', $uuid, $enabled);
-    }
-
-    private function finishNodeSave(array $result, $payload, $uuid)
-    {
+        $result = parent::setAction();
         if (($result['result'] ?? '') !== 'saved') {
             return $result;
         }
 
+        $payload = $this->request->getPost('cloudflaremesh');
         $token = is_array($payload) ? trim((string)($payload['token'] ?? '')) : '';
         if ($token === '') {
             return $result;
         }
 
-        $result['registration'] = (new CloudflareMesh())->registerNode($uuid, $token);
+        $model = $this->getModel();
+        $result['registration'] = $model->registerNode($model->nodeUuid(), $token);
         return $result;
+    }
+
+    public function unregisterAction()
+    {
+        if (!$this->request->isPost()) {
+            return ['result' => 'failed'];
+        }
+
+        $model = $this->getModel();
+        $uuid = $model->nodeUuid();
+        if (!$model->isRegistered($uuid)) {
+            return ['result' => 'not_registered'];
+        }
+
+        (new Backend())->configdpRun('cloudflaremesh stop-node', [$uuid]);
+        $result = $model->unregisterNode($uuid);
+
+        return [
+            'result' => $result['status'] === 'ok' ? 'unregistered' : 'failed',
+            'message' => $result['message'] ?? '',
+        ];
     }
 }

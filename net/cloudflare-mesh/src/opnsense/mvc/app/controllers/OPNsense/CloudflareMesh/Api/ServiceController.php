@@ -39,12 +39,7 @@ class ServiceController extends ApiMutableServiceControllerBase
 
     protected function serviceEnabled()
     {
-        foreach ((new CloudflareMesh())->nodes->node->iterateItems() as $node) {
-            if ((string)$node->enabled === '1') {
-                return true;
-            }
-        }
-        return false;
+        return (new CloudflareMesh())->isEnabled();
     }
 
     public function reconfigureAction()

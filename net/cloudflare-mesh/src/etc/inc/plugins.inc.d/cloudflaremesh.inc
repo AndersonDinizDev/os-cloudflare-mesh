@@ -28,13 +28,7 @@
 
 function cloudflaremesh_enabled()
 {
-    $model = new \OPNsense\CloudflareMesh\CloudflareMesh();
-    foreach ($model->nodes->node->iterateItems() as $node) {
-        if ((string)$node->enabled === '1') {
-            return true;
-        }
-    }
-    return false;
+    return (new \OPNsense\CloudflareMesh\CloudflareMesh())->isEnabled();
 }
 
 function cloudflaremesh_services()
@@ -42,22 +36,22 @@ function cloudflaremesh_services()
     $services = [];
     $model = new \OPNsense\CloudflareMesh\CloudflareMesh();
 
-    foreach ($model->nodes->node->iterateItems() as $uuid => $node) {
-        if ((string)$node->enabled !== '1') {
-            continue;
-        }
-        $services[] = [
-            'description' => sprintf('%s %s', gettext('Cloudflare Mesh'), htmlspecialchars((string)$node->name)),
-            'configd' => [
-                'start' => ['cloudflaremesh start-node ' . $uuid],
-                'restart' => ['cloudflaremesh restart-node ' . $uuid],
-                'stop' => ['cloudflaremesh stop-node ' . $uuid],
-            ],
-            'name' => 'cloudflaremesh',
-            'id' => $uuid,
-            'pidfile' => '/var/run/cfmesh-' . $uuid . '.pid',
-        ];
+    if (!$model->isEnabled()) {
+        return $services;
     }
+
+    $uuid = $model->nodeUuid();
+    $services[] = [
+        'description' => sprintf('%s %s', gettext('Cloudflare Mesh'), htmlspecialchars((string)$model->name)),
+        'configd' => [
+            'start' => ['cloudflaremesh start-node ' . $uuid],
+            'restart' => ['cloudflaremesh restart-node ' . $uuid],
+            'stop' => ['cloudflaremesh stop-node ' . $uuid],
+        ],
+        'name' => 'cloudflaremesh',
+        'id' => $uuid,
+        'pidfile' => '/var/run/cfmesh-' . $uuid . '.pid',
+    ];
 
     return $services;
 }
@@ -65,24 +59,21 @@ function cloudflaremesh_services()
 function cloudflaremesh_devices()
 {
     $model = new \OPNsense\CloudflareMesh\CloudflareMesh();
+    $uuid = $model->nodeUuid();
+    $statePath = '/var/run/cfmesh-' . $uuid . '.state.json';
     $names = [];
 
-    foreach ($model->nodes->node->iterateItems() as $uuid => $node) {
-        $statePath = '/var/run/cfmesh-' . $uuid . '.state.json';
-        if (!is_file($statePath)) {
-            continue;
-        }
+    if (is_file($statePath)) {
         $state = json_decode((string)@file_get_contents($statePath), true);
         $interface = is_array($state) ? ($state['interface'] ?? '') : '';
-        if ($interface === '') {
-            continue;
+        if ($interface !== '') {
+            $name = (string)$model->name;
+            $names[$interface] = [
+                'descr' => sprintf('%s (Cloudflare Mesh - %s)', $interface, $name),
+                'ifdescr' => $name,
+                'name' => $interface,
+            ];
         }
-        $name = (string)$node->name;
-        $names[$interface] = [
-            'descr' => sprintf('%s (Cloudflare Mesh - %s)', $interface, $name),
-            'ifdescr' => $name,
-            'name' => $interface,
-        ];
     }
 
     return [[

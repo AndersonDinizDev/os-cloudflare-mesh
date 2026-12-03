@@ -1,39 +1,41 @@
 <model>
     <mount>//OPNsense/CloudflareMesh</mount>
-    <version>0.2.0</version>
+    <version>0.3.0</version>
     <description>Cloudflare Mesh node settings</description>
     <items>
-        <nodes>
-            <node type="ArrayField">
-                <enabled type="BooleanField">
-                    <Default>1</Default>
-                    <Required>Y</Required>
-                </enabled>
-                <name type="TextField">
-                    <Required>Y</Required>
-                    <Mask>/^[a-zA-Z0-9._-]{1,32}$/</Mask>
-                    <ValidationMessage>Use letters, digits, dots, underscores or hyphens (max 32).</ValidationMessage>
-                </name>
-                <description type="DescriptionField"/>
-                <token type="TextField" volatile="true">
-                    <Mask>/^\s*[A-Za-z0-9+\/=_-]{16,8192}\s*$/</Mask>
-                    <ValidationMessage>Paste the node token exactly as shown in the Cloudflare panel.</ValidationMessage>
-                </token>
-                <mtu type="IntegerField">
-                    <Default>1300</Default>
-                    <Required>Y</Required>
-                    <MinimumValue>1280</MinimumValue>
-                    <MaximumValue>1500</MaximumValue>
-                    <ValidationMessage>Use an MTU between 1280 and 1500.</ValidationMessage>
-                </mtu>
-                <reconnect type="IntegerField">
-                    <Default>5</Default>
-                    <Required>Y</Required>
-                    <MinimumValue>1</MinimumValue>
-                    <MaximumValue>300</MaximumValue>
-                    <ValidationMessage>Use a reconnect delay between 1 and 300 seconds.</ValidationMessage>
-                </reconnect>
-            </node>
-        </nodes>
+        <uuid type="TextField">
+            <Default>c1a9e6b2-3d4f-4a5b-8c6d-000000000001</Default>
+            <Required>Y</Required>
+            <Mask>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/</Mask>
+            <ValidationMessage>Invalid node UUID.</ValidationMessage>
+        </uuid>
+        <enabled type="BooleanField">
+            <Default>1</Default>
+            <Required>Y</Required>
+        </enabled>
+        <name type="TextField">
+            <Required>Y</Required>
+            <Mask>/^[a-zA-Z0-9._-]{1,32}$/</Mask>
+            <ValidationMessage>Use letters, digits, dots, underscores or hyphens (max 32).</ValidationMessage>
+        </name>
+        <description type="DescriptionField"/>
+        <token type="TextField" volatile="true">
+            <Mask>/^\s*[A-Za-z0-9+\/=_-]{16,8192}\s*$/</Mask>
+            <ValidationMessage>Paste the node token exactly as shown in the Cloudflare panel.</ValidationMessage>
+        </token>
+        <mtu type="IntegerField">
+            <Default>1300</Default>
+            <Required>Y</Required>
+            <MinimumValue>1280</MinimumValue>
+            <MaximumValue>1500</MaximumValue>
+            <ValidationMessage>Use an MTU between 1280 and 1500.</ValidationMessage>
+        </mtu>
+        <reconnect type="IntegerField">
+            <Default>5</Default>
+            <Required>Y</Required>
+            <MinimumValue>1</MinimumValue>
+            <MaximumValue>300</MaximumValue>
+            <ValidationMessage>Use a reconnect delay between 1 and 300 seconds.</ValidationMessage>
+        </reconnect>
     </items>
 </model>

@@ -62,15 +62,23 @@ if ($action === 'stop') {
     exit($failed ? 1 : 0);
 }
 
-$desired = [];
-foreach ($model->nodes->node->iterateItems() as $uuid => $node) {
-    if ((string)$node->enabled === '1') {
-        $desired[$uuid] = true;
+$uuid = $model->nodeUuid();
+$registered = registered_nodes();
+$desired = $model->isEnabled() && in_array($uuid, $registered, true);
+
+foreach ($registered as $other) {
+    if ($other === $uuid) {
+        continue;
+    }
+    [$code, $output] = cfmesh(['service', 'stop', '--uuid', $other]);
+    if ($code !== 0) {
+        $failed = true;
+        fwrite(STDERR, $output . "\n");
     }
 }
 
-foreach (registered_nodes() as $uuid) {
-    if (isset($desired[$uuid])) {
+if (in_array($uuid, $registered, true)) {
+    if ($desired) {
         [$code, $output] = cfmesh(['service', 'start', '--uuid', $uuid]);
     } else {
         [$code, $output] = cfmesh(['service', 'stop', '--uuid', $uuid]);

@@ -33,6 +33,16 @@ use OPNsense\Core\Backend;
 
 class CloudflareMesh extends BaseModel
 {
+    public function isEnabled()
+    {
+        return (string)$this->enabled === '1';
+    }
+
+    public function nodeUuid()
+    {
+        return (string)$this->uuid;
+    }
+
     public function isRegistered($uuid)
     {
         return is_file('/usr/local/etc/cloudflaremesh/nodes/' . $uuid . '.json');
@@ -56,9 +66,8 @@ class CloudflareMesh extends BaseModel
 
     public function registerNode($uuid, $token)
     {
-        $node = $this->getNodeByReference('nodes.node.' . $uuid);
-        if ($node === null) {
-            return ['status' => 'failed', 'message' => gettext('Node not found.')];
+        if ($uuid === '') {
+            return ['status' => 'failed', 'message' => gettext('Node UUID is missing.')];
         }
 
         if ($this->isRegistered($uuid)) {
@@ -82,8 +91,8 @@ class CloudflareMesh extends BaseModel
         try {
             $output = trim((new Backend())->configdpRun('cloudflaremesh register', [
                 $uuid,
-                (string)$node->name,
-                (string)$node->mtu,
+                (string)$this->name,
+                (string)$this->mtu,
                 $tokenPath,
             ]));
         } finally {

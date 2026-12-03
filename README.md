@@ -11,6 +11,14 @@ Plugin nativo do [OPNsense](https://opnsense.org) para conectar o firewall à re
 - Deixa roteamento, gateway, NAT e firewall para o OPNsense — o mesmo modelo do plugin de WireGuard.
 - Torna a LAN atrás do firewall alcançável pelos demais participantes, via rota CIDR.
 
+## Nó
+
+O plugin configura **um nó por firewall**, em um formulário único (Enabled, Name, Description, Token, MTU e reconnect no advanced). Um nó pode anunciar várias rotas CIDR; múltiplos nós no mesmo firewall não são o caso de uso — alta disponibilidade é o **mesmo token em outro OPNsense**, não dois nós na mesma máquina.
+
+Novos registros usam a interface estável `cfm0`. Um nó existente é migrado automaticamente (UUID, nome, MTU e reconnect preservados).
+
+O botão **Stop** do widget de serviço é temporário: boot, mudança de WAN e eventos de VPN reconciliam e reiniciam nós **habilitados**. Para manter o nó parado, desmarque **Enabled** e clique **Apply** (ou use `cfmesh unregister` pela API/CLI para remover a réplica).
+
 ## Requisitos
 
 - OPNsense 25.x ou superior (FreeBSD 14, amd64)

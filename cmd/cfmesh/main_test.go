@@ -645,3 +645,48 @@ func TestUnregisterJSON(t *testing.T) {
 		t.Errorf("payload = %v, want status ok and uuid %q", payload, node.UUID)
 	}
 }
+
+func TestRegisterStoresInterfaceName(t *testing.T) {
+	dir := t.TempDir()
+	stub := &fakeRegistrar{result: successResult()}
+	defer useRegistrar(t, stub)()
+
+	uuid := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+	code, _, errOut := runCLI(t, tokenPayload(), "register", "--uuid", uuid, "--ifname", "cfm0", "--dir", dir)
+	if code != exitOK {
+		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut)
+	}
+
+	node, err := config.Load(filepath.Join(dir, uuid+".json"))
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if node.InterfaceName != "cfm0" {
+		t.Errorf("InterfaceName = %q, want %q", node.InterfaceName, "cfm0")
+	}
+}
+
+func TestDaemonUsesConfiguredInterface(t *testing.T) {
+	dir := t.TempDir()
+	setStateDir(t, t.TempDir())
+	node := &config.Node{
+		UUID:          "00000000-0000-0000-0000-00000000beef",
+		InterfaceName: "cfm0",
+		PIDFile:       filepath.Join(dir, "daemon.pid"),
+		Registration:  config.Registration{ID: "t.01", EndpointV4: "162.159.197.2"},
+	}
+	if err := node.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	restore := usePlatform(t)
+	defer restore()
+
+	code, out, _ := runCLI(t, "", "daemon", "--config", filepath.Join(dir, node.UUID+".json"))
+	if code != exitOK {
+		t.Fatalf("exit = %d, want %d", code, exitOK)
+	}
+	if !strings.Contains(out, "interface cfm0 up") {
+		t.Errorf("stdout = %q, want it to use cfm0", out)
+	}
+}

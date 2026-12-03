@@ -22,11 +22,16 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   node file only after the API accepts the removal.
 - Tunnel statistics expose the last dial or pump error until the next
   successful connection.
-- Node model now holds name, description, enabled, MTU, reconnect delay and a
-  volatile token that is never written to `config.xml`; the settings page
-  lists the nodes in a grid with add, edit, delete and enable/disable.
-- The page is named **Nodes**, enablement is per node (the global switch was
-  removed) and the MTU/reconnect options only appear in advanced mode.
+- The node page is a single form (enabled, name, description, token, MTU and
+  reconnect delay) for one node per firewall; the token is volatile and never
+  stored. Save/Apply enrolls and starts the node; the live state is on the
+  Status page and the API/CLI can unregister the replica.
+- The token field shows masked dots when a node is already registered; the
+  token itself is never displayed or stored.
+- New registrations use the stable `cfm0` interface; an existing node keeps
+  its UUID and local registration after the model migration.
+- Model migrated from 0.2.0 to 0.3.0: the first node of the old list becomes
+  the single node, preserving UUID, name, MTU and reconnect delay.
 - Saving a node with a token enrolls it immediately: the token goes to a
   `0600` temporary file, `cfmesh register` runs through configd and the file
   is deleted in a `finally`. A failed enrollment keeps the node saved and

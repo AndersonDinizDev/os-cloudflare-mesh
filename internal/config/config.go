@@ -62,6 +62,7 @@ type Registration struct {
 type Node struct {
 	UUID             string       `json:"uuid"`
 	DeviceName       string       `json:"device_name"`
+	InterfaceName    string       `json:"interface_name,omitempty"`
 	MTU              int          `json:"mtu"`
 	ReconnectSeconds int          `json:"reconnect_delay_seconds"`
 	PIDFile          string       `json:"pid_file"`
