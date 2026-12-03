@@ -12,14 +12,23 @@
                 toggle: '/api/cloudflaremesh/settings/toggle_node/',
                 options: {
                     formatters: {
-                        nodeStatus: function(column, row) {
+                        nodeStatus: function(column, row, onRendered) {
+                            var icon = 'fa-exclamation-circle text-warning';
+                            var label = "{{ lang._('Offline') }}";
                             if (!row.registered) {
-                                return '<span class="fa fa-minus-circle text-muted" data-toggle="tooltip" title="{{ lang._('Not registered') }}"></span>';
+                                icon = 'fa-minus-circle text-muted';
+                                label = "{{ lang._('Not registered') }}";
+                            } else if (row.connected) {
+                                icon = 'fa-check-circle text-success';
+                                label = "{{ lang._('Online') }}";
                             }
-                            if (row.connected) {
-                                return '<span class="fa fa-check-circle text-success" data-toggle="tooltip" title="{{ lang._('Online') }}"></span>';
+                            var title = String(label).replace(/"/g, '&quot;');
+                            if (onRendered) {
+                                onRendered(function(cell) {
+                                    $(cell.getElement()).find('[data-toggle="tooltip"]').tooltip({container: 'body'});
+                                });
                             }
-                            return '<span class="fa fa-exclamation-circle text-warning" data-toggle="tooltip" title="{{ lang._('Offline') }}"></span>';
+                            return '<div style="text-align:center"><span class="fa ' + icon + '" data-toggle="tooltip" title="' + title + '"></span></div>';
                         }
                     }
                 }
