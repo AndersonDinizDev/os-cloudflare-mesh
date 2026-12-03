@@ -8,7 +8,20 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Plugin skeleton following the `opnsense/plugins` layout: `Mk/`, `Makefile`,
+- The daemon publishes its live tunnel state to
+  `/var/run/cfmesh-<uuid>.state.json` every 5 seconds (connection, handshake,
+  latency, counters, interface and last error), so the GUI can tell a live
+  tunnel from a running process.
+- `cfmesh status --json` returns one report per node, merging the node
+  configuration, the PID file and the state file; stale state is flagged and
+  never reported as connected.
+- `cfmesh service start|stop|restart --uuid <uuid>` operates on a single node,
+  while the command without `--uuid` keeps the all-nodes behaviour.
+- `cfmesh unregister --uuid <uuid>` deletes the replica through
+  `DELETE /v0/reg/{id}` with the stored device token and removes the local
+  node file only after the API accepts the removal.
+- Tunnel statistics expose the last dial or pump error until the next
+  successful connection.
   `pkg-descr`, `plugins.inc.d` hooks, configd actions and template targets.
 - Menu entry under VPN, three ACL pages (view, administration, log).
 - Syslog facility `cloudflaremesh` filtering the `cfmesh` program.

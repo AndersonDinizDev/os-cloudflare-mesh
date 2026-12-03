@@ -16,6 +16,7 @@ import (
 const (
 	apiBaseURL      = "https://api.cloudflareclient.com"
 	apiPath         = "/v1/accounts/%s/warp_connector"
+	regPath         = "/v0/reg/%s"
 	apiUserAgent    = "WARP for Android"
 	apiClientHeader = "a-6.35-4471"
 	keyTypeECDSA    = "secp256r1"
@@ -246,6 +247,58 @@ func (c *Client) RegisterNode(ctx context.Context, token *NodeToken, publicKeySP
 	}
 
 	return result, nil
+}
+
+func (c *Client) UnregisterNode(ctx context.Context, registrationID, deviceToken string) error {
+	if registrationID == "" {
+		return errors.New("register: registration id is required")
+	}
+	if deviceToken == "" {
+		return errors.New("register: device token is required")
+	}
+
+	url := c.BaseURL + fmt.Sprintf(regPath, registrationID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, url, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+deviceToken)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", apiUserAgent)
+	req.Header.Set("CF-Client-Version", apiClientHeader)
+
+	client := c.HTTP
+	if client == nil {
+		client = &http.Client{Timeout: requestTimeout}
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("unregister: %w", err)
+	}
+	defer resp.Body.Close()
+
+	payload, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return fmt.Errorf("unregister: read body: %w", err)
+	}
+
+	switch resp.StatusCode {
+	case http.StatusOK, http.StatusNoContent, http.StatusNotFound:
+		return nil
+	}
+
+	apiErr := &APIError{Status: resp.StatusCode}
+	var parsed registerResponse
+	if len(payload) > 0 && json.Unmarshal(payload, &parsed) == nil {
+		for _, item := range parsed.Errors {
+			apiErr.Messages = append(apiErr.Messages, item.Message)
+		}
+	}
+	if len(apiErr.Messages) == 0 {
+		apiErr.Messages = []string{strings.TrimSpace(string(payload))}
+	}
+	return apiErr
 }
 
 // stripPort removes the trailing :port from an IPv4 endpoint.

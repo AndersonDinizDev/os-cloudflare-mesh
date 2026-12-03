@@ -1,6 +1,7 @@
 package tunnel
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -33,5 +34,24 @@ func TestStatsSnapshot(t *testing.T) {
 	stats.markDisconnected()
 	if stats.Snapshot().Connected {
 		t.Error("Connected = true after disconnect, want false")
+	}
+}
+
+func TestStatsLastError(t *testing.T) {
+	stats := &Stats{}
+	stats.markError(errors.New("dial failed"))
+
+	if got := stats.Snapshot().LastError; got != "dial failed" {
+		t.Errorf("LastError = %q, want %q", got, "dial failed")
+	}
+
+	stats.markError(nil)
+	if got := stats.Snapshot().LastError; got != "dial failed" {
+		t.Errorf("markError(nil) changed LastError to %q", got)
+	}
+
+	stats.markConnected(time.Millisecond)
+	if got := stats.Snapshot().LastError; got != "" {
+		t.Errorf("LastError after connect = %q, want empty", got)
 	}
 }

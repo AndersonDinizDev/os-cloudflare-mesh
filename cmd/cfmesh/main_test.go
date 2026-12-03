@@ -4,15 +4,20 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/config"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/register"
+	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/service"
+	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/state"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/tun"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/tunnel"
 )
@@ -236,6 +241,7 @@ func TestDaemonRequiresConfig(t *testing.T) {
 
 func TestDaemonLoadsNode(t *testing.T) {
 	dir := t.TempDir()
+	setStateDir(t, t.TempDir())
 	node := &config.Node{
 		UUID:    "00000000-0000-0000-0000-00000000beef",
 		PIDFile: filepath.Join(dir, "daemon.pid"),
@@ -371,5 +377,204 @@ func usePlatform(t *testing.T) func() {
 
 	return func() {
 		newDevice, newDialer, maintain = origDevice, origDialer, origMaintain
+	}
+}
+
+type stubUnregisterer struct {
+	registrationID string
+	deviceToken    string
+	err            error
+	calls          int
+}
+
+func (s *stubUnregisterer) UnregisterNode(_ context.Context, registrationID, deviceToken string) error {
+	s.calls++
+	s.registrationID = registrationID
+	s.deviceToken = deviceToken
+	return s.err
+}
+
+func setStateDir(t *testing.T, dir string) {
+	t.Helper()
+	original := stateDir
+	stateDir = dir
+	t.Cleanup(func() { stateDir = original })
+}
+
+func stubUnregistration(t *testing.T, stub *stubUnregisterer) {
+	t.Helper()
+	original := newUnregisterer
+	newUnregisterer = func() nodeUnregisterer { return stub }
+	t.Cleanup(func() { newUnregisterer = original })
+}
+
+func newStatusNode(t *testing.T, dir string) *config.Node {
+	t.Helper()
+
+	node := &config.Node{
+		UUID:       "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+		DeviceName: "lab",
+		MTU:        1300,
+		PIDFile:    filepath.Join(dir, "node.pid"),
+		Registration: config.Registration{
+			ID:          "t.01",
+			DeviceToken: "device-token",
+			ClientIPv4:  "100.96.0.11",
+			EndpointV4:  "162.159.197.2",
+		},
+	}
+	if err := node.Save(dir); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	return node
+}
+
+func TestStatusJSON(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := t.TempDir()
+	setStateDir(t, stateDir)
+	node := newStatusNode(t, dir)
+
+	if err := os.WriteFile(node.PIDFile, []byte(fmt.Sprintf("%d\n", os.Getpid())), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.Write(state.Path(stateDir, node.UUID), state.Report{
+		UUID:      node.UUID,
+		PID:       os.Getpid(),
+		Interface: "cfm0",
+		Connected: true,
+		BytesIn:   10,
+		BytesOut:  20,
+		UpdatedAt: time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	code, out, errOut := runCLI(t, "", "status", "--json", "--dir", dir)
+	if code != exitOK {
+		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut)
+	}
+
+	var payload struct {
+		Nodes []service.Report `json:"nodes"`
+	}
+	if err := json.Unmarshal([]byte(out), &payload); err != nil {
+		t.Fatalf("status output is not JSON: %v (%q)", err, out)
+	}
+	if len(payload.Nodes) != 1 {
+		t.Fatalf("nodes = %d, want 1", len(payload.Nodes))
+	}
+
+	got := payload.Nodes[0]
+	if got.UUID != node.UUID {
+		t.Errorf("uuid = %q, want %q", got.UUID, node.UUID)
+	}
+	if got.Status != service.StatusRunning || !got.Connected {
+		t.Errorf("status/connected = %q/%v, want %q/true", got.Status, got.Connected, service.StatusRunning)
+	}
+	if got.Interface != "cfm0" || got.BytesIn != 10 || got.BytesOut != 20 {
+		t.Errorf("report = %+v", got)
+	}
+}
+
+func TestStatusJSONUnknownNode(t *testing.T) {
+	code, _, errOut := runCLI(t, "", "status", "--json", "--uuid", "missing", "--dir", t.TempDir())
+	if code != exitError {
+		t.Fatalf("exit = %d, want %d", code, exitError)
+	}
+	if !strings.Contains(errOut, "not found") {
+		t.Errorf("unexpected error %q", errOut)
+	}
+}
+
+func TestUnregisterRemovesNode(t *testing.T) {
+	dir := t.TempDir()
+	setStateDir(t, t.TempDir())
+	node := newStatusNode(t, dir)
+
+	stub := &stubUnregisterer{}
+	stubUnregistration(t, stub)
+
+	code, out, errOut := runCLI(t, "", "unregister", "--uuid", node.UUID, "--dir", dir)
+	if code != exitOK {
+		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut)
+	}
+	if !strings.Contains(out, "unregistered") {
+		t.Errorf("stdout = %q", out)
+	}
+	if stub.calls != 1 {
+		t.Fatalf("unregister calls = %d, want 1", stub.calls)
+	}
+	if stub.registrationID != "t.01" || stub.deviceToken != "device-token" {
+		t.Errorf("credentials = %q/%q", stub.registrationID, stub.deviceToken)
+	}
+
+	path := filepath.Join(dir, node.UUID+".json")
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("node file still exists at %s", path)
+	}
+}
+
+func TestUnregisterRefusesRunningNode(t *testing.T) {
+	dir := t.TempDir()
+	setStateDir(t, t.TempDir())
+	node := newStatusNode(t, dir)
+
+	if err := os.WriteFile(node.PIDFile, []byte(fmt.Sprintf("%d\n", os.Getpid())), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	stub := &stubUnregisterer{}
+	stubUnregistration(t, stub)
+
+	code, _, errOut := runCLI(t, "", "unregister", "--uuid", node.UUID, "--dir", dir)
+	if code != exitError {
+		t.Fatalf("exit = %d, want %d", code, exitError)
+	}
+	if !strings.Contains(errOut, "stop it first") {
+		t.Errorf("unexpected error %q", errOut)
+	}
+	if stub.calls != 0 {
+		t.Errorf("unregister calls = %d, want 0", stub.calls)
+	}
+}
+
+func TestUnregisterAPIError(t *testing.T) {
+	dir := t.TempDir()
+	setStateDir(t, t.TempDir())
+	node := newStatusNode(t, dir)
+
+	stub := &stubUnregisterer{err: errors.New("cloudflare api: http 401")}
+	stubUnregistration(t, stub)
+
+	code, _, errOut := runCLI(t, "", "unregister", "--uuid", node.UUID, "--dir", dir)
+	if code != exitError {
+		t.Fatalf("exit = %d, want %d", code, exitError)
+	}
+	if !strings.Contains(errOut, "401") {
+		t.Errorf("unexpected error %q", errOut)
+	}
+	if _, err := os.Stat(filepath.Join(dir, node.UUID+".json")); err != nil {
+		t.Errorf("node file was removed after a failed unregister: %v", err)
+	}
+}
+
+func TestUnregisterRequiresUUID(t *testing.T) {
+	code, _, errOut := runCLI(t, "", "unregister", "--dir", t.TempDir())
+	if code != exitUsage {
+		t.Fatalf("exit = %d, want %d", code, exitUsage)
+	}
+	if !strings.Contains(errOut, "--uuid is required") {
+		t.Errorf("unexpected error %q", errOut)
+	}
+}
+
+func TestServiceStartUnknownNode(t *testing.T) {
+	code, _, errOut := runCLI(t, "", "service", "start", "--uuid", "missing", "--dir", t.TempDir())
+	if code != exitError {
+		t.Fatalf("exit = %d, want %d", code, exitError)
+	}
+	if !strings.Contains(errOut, "load node missing") {
+		t.Errorf("unexpected error %q", errOut)
 	}
 }

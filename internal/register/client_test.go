@@ -210,3 +210,93 @@ func TestStripHelpers(t *testing.T) {
 		t.Errorf("stripBrackets(%q) = %q, want %q", "[2606:4700:102::2]:0", got, "2606:4700:102::2")
 	}
 }
+
+func TestUnregisterNode(t *testing.T) {
+	var gotMethod, gotPath, gotAuth string
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotMethod = r.Method
+		gotPath = r.URL.Path
+		gotAuth = r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	client := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
+	err := client.UnregisterNode(context.Background(), "t.01a22c81-562d-1cbd-a616-1943aebbe640", "device-token")
+	if err != nil {
+		t.Fatalf("UnregisterNode() error = %v", err)
+	}
+
+	if gotMethod != http.MethodDelete {
+		t.Errorf("method = %q, want %q", gotMethod, http.MethodDelete)
+	}
+	if gotPath != "/v0/reg/t.01a22c81-562d-1cbd-a616-1943aebbe640" {
+		t.Errorf("path = %q", gotPath)
+	}
+	if gotAuth != "Bearer device-token" {
+		t.Errorf("Authorization = %q", gotAuth)
+	}
+}
+
+func TestUnregisterNodeStatusCodes(t *testing.T) {
+	tests := []struct {
+		name    string
+		status  int
+		body    string
+		wantErr bool
+	}{
+		{name: "ok", status: http.StatusOK, wantErr: false},
+		{name: "no content", status: http.StatusNoContent, wantErr: false},
+		{name: "already gone", status: http.StatusNotFound, wantErr: false},
+		{
+			name:    "unauthorized",
+			status:  http.StatusUnauthorized,
+			body:    `{"errors":[{"message":"invalid token"}]}`,
+			wantErr: true,
+		},
+		{name: "server error", status: http.StatusInternalServerError, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tt.status)
+				if tt.body != "" {
+					_, _ = w.Write([]byte(tt.body))
+				}
+			}))
+			defer srv.Close()
+
+			client := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
+			err := client.UnregisterNode(context.Background(), "t.01", "device-token")
+			if gotErr := err != nil; gotErr != tt.wantErr {
+				t.Fatalf("UnregisterNode() error = %v, want error presence = %t", err, tt.wantErr)
+			}
+
+			if tt.name == "unauthorized" {
+				var apiErr *APIError
+				if !errors.As(err, &apiErr) {
+					t.Fatalf("UnregisterNode() error = %T, want *APIError", err)
+				}
+				if apiErr.Status != http.StatusUnauthorized {
+					t.Errorf("APIError.Status = %d, want %d", apiErr.Status, http.StatusUnauthorized)
+				}
+				if len(apiErr.Messages) != 1 || apiErr.Messages[0] != "invalid token" {
+					t.Errorf("APIError.Messages = %v", apiErr.Messages)
+				}
+			}
+		})
+	}
+}
+
+func TestUnregisterNodeValidation(t *testing.T) {
+	client := &Client{BaseURL: "http://127.0.0.1:1"}
+
+	if err := client.UnregisterNode(context.Background(), "", "token"); err == nil {
+		t.Error("UnregisterNode() accepted an empty registration id")
+	}
+	if err := client.UnregisterNode(context.Background(), "t.01", ""); err == nil {
+		t.Error("UnregisterNode() accepted an empty device token")
+	}
+}

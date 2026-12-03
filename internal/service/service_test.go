@@ -5,8 +5,10 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/config"
+	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/state"
 )
 
 // newTestNode writes a node configuration to dir and returns it reloaded, so
@@ -100,5 +102,156 @@ func TestNodeStatusRunningUsesOwnPID(t *testing.T) {
 	node := &config.Node{PIDFile: path}
 	if got := NodeStatus(node); got != StatusRunning {
 		t.Errorf("NodeStatus() = %q, want %q", got, StatusRunning)
+	}
+}
+func reportNode(t *testing.T, dir string) *config.Node {
+	t.Helper()
+
+	node := &config.Node{
+		UUID:       "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+		DeviceName: "lab",
+		MTU:        1300,
+		PIDFile:    filepath.Join(dir, "node.pid"),
+		Registration: config.Registration{
+			ID:         "t.01",
+			ClientIPv4: "100.96.0.11",
+			ClientIPv6: "2606:4700:cf1:1000::b",
+			EndpointV4: "162.159.197.2",
+		},
+	}
+	if err := node.Save(dir); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	return node
+}
+
+func writeOwnPID(t *testing.T, path string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReportsConnected(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := t.TempDir()
+	now := time.Now().UTC()
+
+	node := reportNode(t, dir)
+	writeOwnPID(t, node.PIDFile)
+
+	if err := state.Write(state.Path(stateDir, node.UUID), state.Report{
+		UUID:      node.UUID,
+		PID:       os.Getpid(),
+		Interface: "cfm0",
+		Connected: true,
+		BytesIn:   1024,
+		BytesOut:  2048,
+		UpdatedAt: now.Add(-2 * time.Second),
+	}); err != nil {
+		t.Fatalf("state.Write() error = %v", err)
+	}
+
+	reports, err := Reports(dir, stateDir, now)
+	if err != nil {
+		t.Fatalf("Reports() error = %v", err)
+	}
+	if len(reports) != 1 {
+		t.Fatalf("Reports() returned %d reports, want 1", len(reports))
+	}
+
+	got := reports[0]
+	if got.Status != StatusRunning {
+		t.Errorf("Status = %q, want %q", got.Status, StatusRunning)
+	}
+	if !got.Connected || got.Stale {
+		t.Errorf("Connected/Stale = %v/%v, want true/false", got.Connected, got.Stale)
+	}
+	if got.Interface != "cfm0" || got.BytesIn != 1024 || got.BytesOut != 2048 {
+		t.Errorf("report = %+v", got)
+	}
+	if got.StateAgeSeconds != 2 {
+		t.Errorf("StateAgeSeconds = %d, want 2", got.StateAgeSeconds)
+	}
+	if got.MeshIPv4 != "100.96.0.11" || got.Endpoint != "162.159.197.2" {
+		t.Errorf("node fields not copied: %+v", got)
+	}
+}
+
+func TestReportsStaleState(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := t.TempDir()
+	now := time.Now().UTC()
+
+	node := reportNode(t, dir)
+	writeOwnPID(t, node.PIDFile)
+
+	if err := state.Write(state.Path(stateDir, node.UUID), state.Report{
+		UUID:      node.UUID,
+		PID:       os.Getpid(),
+		Connected: true,
+		UpdatedAt: now.Add(-2 * StateMaxAge),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	reports, err := Reports(dir, stateDir, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reports) != 1 {
+		t.Fatalf("Reports() returned %d reports, want 1", len(reports))
+	}
+	if !reports[0].Stale {
+		t.Error("Stale = false, want true")
+	}
+	if reports[0].Connected {
+		t.Error("Connected = true for stale state, want false")
+	}
+}
+
+func TestReportsStoppedNode(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := t.TempDir()
+
+	node := reportNode(t, dir)
+
+	if err := state.Write(state.Path(stateDir, node.UUID), state.Report{
+		UUID:      node.UUID,
+		PID:       os.Getpid(),
+		Connected: true,
+		UpdatedAt: time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	reports, err := Reports(dir, stateDir, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reports) != 1 {
+		t.Fatalf("Reports() returned %d reports, want 1", len(reports))
+	}
+	if reports[0].Status != StatusStopped {
+		t.Errorf("Status = %q, want %q", reports[0].Status, StatusStopped)
+	}
+	if reports[0].Connected {
+		t.Error("Connected = true without a running PID")
+	}
+}
+
+func TestReportsWithoutState(t *testing.T) {
+	dir := t.TempDir()
+	reportNode(t, dir)
+
+	reports, err := Reports(dir, t.TempDir(), time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reports) != 1 {
+		t.Fatalf("Reports() returned %d reports, want 1", len(reports))
+	}
+	if reports[0].Connected || reports[0].Stale {
+		t.Errorf("Connected/Stale = %v/%v, want false/false", reports[0].Connected, reports[0].Stale)
 	}
 }

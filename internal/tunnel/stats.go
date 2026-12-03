@@ -17,6 +17,7 @@ type Stats struct {
 	bytesOut   atomic.Uint64
 	packetsIn  atomic.Uint64
 	packetsOut atomic.Uint64
+	lastError  atomic.Pointer[string]
 }
 
 // Snapshot is a consistent copy of the counters at one point in time.
@@ -30,6 +31,7 @@ type Snapshot struct {
 	BytesOut      uint64
 	PacketsIn     uint64
 	PacketsOut    uint64
+	LastError     string
 }
 
 // Snapshot returns the current counters.
@@ -48,7 +50,23 @@ func (s *Stats) Snapshot() Snapshot {
 		BytesOut:      s.bytesOut.Load(),
 		PacketsIn:     s.packetsIn.Load(),
 		PacketsOut:    s.packetsOut.Load(),
+		LastError:     stringValue(s.lastError.Load()),
 	}
+}
+
+func stringValue(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func (s *Stats) markError(err error) {
+	if s == nil || err == nil {
+		return
+	}
+	message := err.Error()
+	s.lastError.Store(&message)
 }
 
 func (s *Stats) markConnected(latency time.Duration) {
@@ -57,6 +75,7 @@ func (s *Stats) markConnected(latency time.Duration) {
 	}
 
 	now := time.Now()
+	s.lastError.Store(nil)
 	s.connected.Store(true)
 	s.since.Store(now.UnixMilli())
 	s.handshake.Store(now.UnixMilli())

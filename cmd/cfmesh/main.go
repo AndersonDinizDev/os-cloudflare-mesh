@@ -4,13 +4,17 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -18,6 +22,7 @@ import (
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/host"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/register"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/service"
+	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/state"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/telemetry"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/tun"
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/tunnel"
@@ -36,8 +41,10 @@ const usageText = `cfmesh — Cloudflare Mesh backend for OPNsense
 Usage:
   cfmesh version
   cfmesh register --uuid <uuid> [--name <device-name>] [--mtu 1300] [--token-file <path>]
+  cfmesh unregister --uuid <uuid> [--dir <nodes-dir>]
   cfmesh daemon --config <path>
-  cfmesh service <start|stop|restart|status> [--dir <nodes-dir>]
+  cfmesh status [--json] [--uuid <uuid>] [--dir <nodes-dir>]
+  cfmesh service <start|stop|restart|status> [--uuid <uuid>] [--dir <nodes-dir>] [--json]
 `
 
 const defaultBinaryPath = "/usr/local/sbin/cfmesh"
@@ -53,12 +60,18 @@ var (
 	newDialer        = tunnel.NewMasqueDialer
 	maintain         = tunnel.Maintain
 	newRegistrar     = func() nodeRegistrar { return register.NewClient() }
+	newUnregisterer  = func() nodeUnregisterer { return register.NewClient() }
 	generateIdentity = register.GenerateKeyPair
 	newServiceRunner = func() *service.Runner { return service.NewRunner(defaultBinaryPath) }
+	stateDir         = config.RunDir
 )
 
 type nodeRegistrar interface {
 	RegisterNode(ctx context.Context, token *register.NodeToken, publicKeySPKI []byte, device register.DeviceInfo) (*register.Result, error)
+}
+
+type nodeUnregisterer interface {
+	UnregisterNode(ctx context.Context, registrationID, deviceToken string) error
 }
 
 func main() {
@@ -77,8 +90,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exitOK
 	case "register":
 		return runRegister(args[1:], stdin, stdout, stderr)
+	case "unregister":
+		return runUnregister(args[1:], stdout, stderr)
 	case "daemon":
 		return runDaemon(args[1:], stdout, stderr)
+	case "status":
+		return runService(append([]string{"status"}, args[1:]...), stdout, stderr)
 	case "service":
 		return runService(args[1:], stdout, stderr)
 	case "help", "--help", "-h":
@@ -175,6 +192,52 @@ func runRegister(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
+func runUnregister(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("unregister", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	uuid := fs.String("uuid", "", "node UUID used for the configuration file")
+	dir := fs.String("dir", config.NodesDir, "directory for node configurations")
+
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	if *uuid == "" {
+		fmt.Fprintln(stderr, "cfmesh: --uuid is required")
+		return exitUsage
+	}
+
+	node, err := loadNode(*dir, *uuid)
+	if err != nil {
+		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+		return exitError
+	}
+
+	if pid := service.ReadPID(node.PIDFile); pid > 0 && service.PIDAlive(pid) {
+		fmt.Fprintf(stderr, "cfmesh: node %s is running (pid %d), stop it first\n", node.UUID, pid)
+		return exitError
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	if err := newUnregisterer().UnregisterNode(ctx, node.Registration.ID, node.Registration.DeviceToken); err != nil {
+		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+		return exitError
+	}
+
+	if err := os.Remove(node.ConfigPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintf(stderr, "cfmesh: remove node file: %v\n", err)
+		return exitError
+	}
+	if err := state.Remove(state.Path(stateDir, node.UUID)); err != nil {
+		fmt.Fprintf(stderr, "cfmesh: remove state file: %v\n", err)
+		return exitError
+	}
+
+	fmt.Fprintf(stdout, "node %s unregistered\n", node.UUID)
+	return exitOK
+}
+
 func readToken(path string, stdin io.Reader) (*register.NodeToken, error) {
 	var raw string
 
@@ -266,6 +329,39 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 	stats := &tunnel.Stats{}
 	go reportLoop(ctx, node, stats, stderr)
 
+	statePath := state.Path(stateDir, node.UUID)
+	deviceName := device.Name()
+	runCtx, stopRun := context.WithCancel(context.Background())
+	var writerGroup sync.WaitGroup
+	writerGroup.Add(1)
+	go func() {
+		defer writerGroup.Done()
+		(state.Writer{
+			Path: statePath,
+			Logf: func(format string, args ...any) {
+				fmt.Fprintf(stderr, "cfmesh: "+format+"\n", args...)
+			},
+			Snapshot: func() state.Report {
+				snapshot := stats.Snapshot()
+				return state.Report{
+					UUID:          node.UUID,
+					PID:           os.Getpid(),
+					Interface:     deviceName,
+					Connected:     snapshot.Connected,
+					Since:         state.Timestamp(snapshot.Since),
+					LastHandshake: state.Timestamp(snapshot.LastHandshake),
+					HandshakeMS:   snapshot.HandshakeMS,
+					Sessions:      snapshot.Sessions,
+					BytesIn:       snapshot.BytesIn,
+					BytesOut:      snapshot.BytesOut,
+					PacketsIn:     snapshot.PacketsIn,
+					PacketsOut:    snapshot.PacketsOut,
+					LastError:     snapshot.LastError,
+				}
+			},
+		}).Run(runCtx)
+	}()
+
 	fmt.Fprintf(stdout, "node %s: interface %s up, connecting to %s\n",
 		node.UUID, device.Name(), node.Registration.EndpointV4)
 
@@ -278,6 +374,13 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 		InitialDelay: time.Duration(node.ReconnectSeconds) * time.Second,
 		Logf:         logf,
 	})
+
+	stopRun()
+	writerGroup.Wait()
+	if err := state.Remove(statePath); err != nil {
+		fmt.Fprintf(stderr, "cfmesh: remove state: %v\n", err)
+	}
+
 	if err != nil {
 		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
 		return exitError
@@ -332,6 +435,8 @@ func runService(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("service", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	dir := fs.String("dir", config.NodesDir, "directory holding node configurations")
+	uuid := fs.String("uuid", "", "restrict the action to one node")
+	asJSON := fs.Bool("json", false, "print machine readable status")
 
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitUsage
@@ -339,18 +444,12 @@ func runService(args []string, stdout, stderr io.Writer) int {
 
 	switch action {
 	case "status":
-		return printStatus(*dir, stdout, stderr)
-	case "start":
-		summary, err := newServiceRunner().StartAll(*dir)
-		return writeSummary(stdout, stderr, summary, err)
-	case "stop":
-		summary, err := newServiceRunner().StopAll(*dir)
-		return writeSummary(stdout, stderr, summary, err)
-	case "restart":
-		runner := newServiceRunner()
-		_, _ = runner.StopAll(*dir)
-		summary, err := runner.StartAll(*dir)
-		return writeSummary(stdout, stderr, summary, err)
+		return printStatus(*dir, *uuid, *asJSON, stdout, stderr)
+	case "start", "stop", "restart":
+		if *uuid != "" {
+			return runNodeAction(action, *dir, *uuid, stdout, stderr)
+		}
+		return runAllNodes(action, *dir, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "cfmesh: unknown service action %q\n", action)
 		return exitUsage
@@ -367,20 +466,102 @@ func writeSummary(stdout, stderr io.Writer, summary string, err error) int {
 	return exitOK
 }
 
-func printStatus(dir string, stdout, stderr io.Writer) int {
-	nodes, err := service.ListNodes(dir)
+func runAllNodes(action, dir string, stdout, stderr io.Writer) int {
+	runner := newServiceRunner()
+
+	var summary string
+	var err error
+	switch action {
+	case "start":
+		summary, err = runner.StartAll(dir)
+	case "stop":
+		summary, err = runner.StopAll(dir)
+	case "restart":
+		_, _ = runner.StopAll(dir)
+		summary, err = runner.StartAll(dir)
+	}
+	return writeSummary(stdout, stderr, summary, err)
+}
+
+func runNodeAction(action, dir, uuid string, stdout, stderr io.Writer) int {
+	node, err := loadNode(dir, uuid)
 	if err != nil {
 		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
 		return exitError
 	}
-	if len(nodes) == 0 {
+
+	runner := newServiceRunner()
+	switch action {
+	case "start":
+		err = runner.Start(node)
+	case "stop":
+		err = runner.Stop(node)
+	case "restart":
+		if err = runner.Stop(node); err == nil {
+			err = runner.Start(node)
+		}
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+		return exitError
+	}
+
+	fmt.Fprintf(stdout, "%s %s\n", action, node.UUID)
+	return exitOK
+}
+
+func printStatus(dir, uuid string, asJSON bool, stdout, stderr io.Writer) int {
+	reports, err := service.Reports(dir, stateDir, time.Now())
+	if err != nil {
+		fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+		return exitError
+	}
+
+	if uuid != "" {
+		reports = filterReports(reports, uuid)
+		if len(reports) == 0 {
+			fmt.Fprintf(stderr, "cfmesh: node %s not found\n", uuid)
+			return exitError
+		}
+	}
+
+	if asJSON {
+		payload := struct {
+			Nodes []service.Report `json:"nodes"`
+		}{Nodes: reports}
+		if err := json.NewEncoder(stdout).Encode(payload); err != nil {
+			fmt.Fprintf(stderr, "cfmesh: %v\n", err)
+			return exitError
+		}
+		return exitOK
+	}
+
+	if len(reports) == 0 {
 		fmt.Fprintln(stdout, "no nodes configured")
 		return exitOK
 	}
-	for _, node := range nodes {
-		fmt.Fprintf(stdout, "%s\t%s\t%s\n", node.UUID, node.DeviceName, service.NodeStatus(node))
+	for _, report := range reports {
+		fmt.Fprintf(stdout, "%s\t%s\t%s\n", report.UUID, report.Name, report.Status)
 	}
 	return exitOK
+}
+
+func filterReports(reports []service.Report, uuid string) []service.Report {
+	filtered := make([]service.Report, 0, 1)
+	for _, report := range reports {
+		if report.UUID == uuid {
+			filtered = append(filtered, report)
+		}
+	}
+	return filtered
+}
+
+func loadNode(dir, uuid string) (*config.Node, error) {
+	node, err := config.Load(filepath.Join(dir, uuid+".json"))
+	if err != nil {
+		return nil, fmt.Errorf("load node %s: %w", uuid, err)
+	}
+	return node, nil
 }
 
 func decodeBase64(value string) ([]byte, error) {

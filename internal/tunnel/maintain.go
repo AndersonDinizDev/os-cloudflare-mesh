@@ -23,6 +23,7 @@ func Maintain(ctx context.Context, cfg Config) error {
 		start := time.Now()
 		conn, err := cfg.Dialer.Dial(ctx)
 		if err != nil {
+			cfg.Stats.markError(err)
 			cfg.Logf("dial failed: %v (retrying in %s)", err, delay)
 			if sleep(ctx, delay) != nil {
 				return nil
@@ -48,6 +49,7 @@ func Maintain(ctx context.Context, cfg Config) error {
 			return nil
 		}
 
+		cfg.Stats.markError(err)
 		cfg.Logf("tunnel lost: %v (reconnecting in %s)", err, delay)
 		if sleep(ctx, delay) != nil {
 			return nil
