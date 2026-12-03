@@ -7,6 +7,6 @@ PLUGIN_WWW=		https://github.com/AndersonDinizDev/os-cloudflare-mesh
 PLUGIN_LICENSE=		BSD2CLAUSE
 PLUGIN_LICENSE_TEXT=	BSD 2-Clause License
 
-# PLUGIN_DEPENDS=	cloudflare-mesh
+PLUGIN_DEPENDS=	cloudflare-mesh
 
 .include "../../Mk/plugins.mk"

@@ -62,6 +62,26 @@ pkg install os-cloudflare-mesh
 
 O plugin não contém o binário; o `pkg` instala o daemon como dependência.
 
+## Repositório pkg
+
+O laboratório usa um repositório `file://` sem assinatura. Em produção, assine
+com `pkg-key`, sirva por HTTPS e use `signature_type: fingerprints`.
+
+Exemplo de `/usr/local/etc/pkg/repos/cloudflare-mesh-lab.conf`:
+
+```yaml
+cloudflare-mesh-lab: {
+  url: "file:///caminho/do/repo",
+  signature_type: "none",
+  enabled: yes
+}
+```
+
+```sh
+pkg update
+pkg install os-cloudflare-mesh
+```
+
 ## Licença
 
 BSD 2-Clause. Ver [LICENSE](LICENSE).

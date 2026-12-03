@@ -1,4 +1,2 @@
-#!/bin/sh
-
 rm -rf /usr/local/etc/cloudflaremesh
 rm -f /var/run/cfmesh-*.pid /var/run/cfmesh-*.state.json

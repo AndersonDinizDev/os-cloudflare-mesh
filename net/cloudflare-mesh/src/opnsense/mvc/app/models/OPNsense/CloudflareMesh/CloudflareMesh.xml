@@ -14,6 +14,7 @@
             <Required>Y</Required>
         </enabled>
         <name type="TextField">
+            <Default>cloudflare-mesh</Default>
             <Required>Y</Required>
             <Mask>/^[a-zA-Z0-9._-]{1,32}$/</Mask>
             <ValidationMessage>Use letters, digits, dots, underscores or hyphens (max 32).</ValidationMessage>

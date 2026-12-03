@@ -12,6 +12,8 @@ LICENSE_FILE=	${WRKSRC}/LICENSE
 
 USES=		go:modules
 
+CGO_ENABLED=	0
+
 GO_MODULE=	github.com/AndersonDinizDev/os-cloudflare-mesh
 GO_TARGET=	./cmd/cfmesh
 GO_LDFLAGS=	-X github.com/AndersonDinizDev/os-cloudflare-mesh/internal/version.Version=${DISTVERSION}

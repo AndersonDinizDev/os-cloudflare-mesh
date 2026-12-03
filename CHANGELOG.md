@@ -89,6 +89,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   packages instead of a manual file copy.
 - The plugin package is versioned 0.2; the daemon dependency is enabled once
   the port package is published.
+- The FreeBSD port builds the daemon with CGO disabled and injects the release
+  version into the binary.
 
 ### Changed
 
@@ -116,6 +118,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Clean installs now complete the 0.3.0 model migration: the node name has a
+  default and the migration ignores the absent legacy node list.
 - **Cloudflare now records the node connection.** The edge only does it after
   the session carries its first packet, so the daemon sends an ICMP probe to
   the connectivity endpoint right after connecting. Without it the node stayed

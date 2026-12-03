@@ -38,7 +38,7 @@ class M0_3_0 extends BaseModelMigration
         parent::run($model);
 
         $config = Config::getInstance()->object();
-        if (empty($config->OPNsense->CloudflareMesh->nodes->node)) {
+        if (!isset($config->OPNsense->CloudflareMesh->nodes->node)) {
             return;
         }
 
