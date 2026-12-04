@@ -56,7 +56,6 @@ func IfName(uuid string) string {
 	return IfNamePrefix + strconv.FormatUint(value, 10)
 }
 
-// validateName keeps a bad UUID from reaching exec.Command as an argument.
 func validateName(name string) error {
 	if name == "" || len(name) > MaxIfNameLen {
 		return ErrInvalidName
@@ -69,8 +68,6 @@ func validateName(name string) error {
 	return nil
 }
 
-// uniqueName returns base when it is free, otherwise the first free numeric
-// successor within maxNameAttempts.
 func uniqueName(base string, exists func(string) bool) string {
 	prefix, number, ok := splitName(base)
 	if !ok {

@@ -131,7 +131,6 @@ func (c *Client) Send(ctx context.Context, report Report) error {
 	}
 	defer resp.Body.Close()
 
-	// The body only enriches the error message, so a read failure is ignored.
 	payload, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("telemetry: http %d: %s", resp.StatusCode, strings.TrimSpace(string(payload)))

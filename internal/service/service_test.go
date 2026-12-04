@@ -11,8 +11,6 @@ import (
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/state"
 )
 
-// newTestNode writes a node configuration to dir and returns it reloaded, so
-// callers exercise the same code path as the daemon.
 func newTestNode(t *testing.T, dir string) *config.Node {
 	t.Helper()
 

@@ -81,7 +81,6 @@ func (f *fakeRegistrar) RegisterNode(_ context.Context, token *register.NodeToke
 	return f.result, f.err
 }
 
-// useRegistrar replaces the registrar seams and returns a restore function.
 func useRegistrar(t *testing.T, registrar *fakeRegistrar) func() {
 	t.Helper()
 
@@ -348,7 +347,6 @@ func TestServiceUnknownAction(t *testing.T) {
 	}
 }
 
-// fakeDevice satisfies tun.Device without touching the system.
 type fakeDevice struct{ name string }
 
 func (d *fakeDevice) Name() string             { return d.name }

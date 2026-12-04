@@ -5,8 +5,7 @@ import (
 	"time"
 )
 
-// Stats holds the counters reported to telemetry. All methods are safe for
-// concurrent use and tolerate a nil receiver.
+// Stats holds the counters reported to telemetry. All methods are safe for concurrent use and tolerate a nil receiver.
 type Stats struct {
 	connected  atomic.Bool
 	since      atomic.Int64

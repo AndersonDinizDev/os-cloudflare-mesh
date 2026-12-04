@@ -112,8 +112,6 @@ func TestNewRejectsBadInput(t *testing.T) {
 }
 
 func TestNewOnThisPlatform(t *testing.T) {
-	// On FreeBSD this would try to create a real interface, which the unit
-	// suite must not do; only the error path is asserted for other platforms.
 	if _, err := New("100.96.0.2/32", "", "cfm99999", 1280); err == nil {
 		t.Skip("platform created a real interface; skipping")
 	}

@@ -15,8 +15,7 @@ const (
 	certificateDays = 3650
 )
 
-// KeyPair is the identity used for MASQUE: an ECDSA P-256 key and the
-// self-signed certificate presented to the edge.
+// KeyPair is the identity used for MASQUE: an ECDSA P-256 key and its self-signed certificate.
 type KeyPair struct {
 	PrivateKeyPKCS8 []byte
 	PublicKeySPKI   []byte

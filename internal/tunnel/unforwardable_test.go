@@ -4,15 +4,15 @@ import "testing"
 
 func ipv4Packet(ttl byte) []byte {
 	pkt := make([]byte, 20)
-	pkt[0] = 0x45 // version 4, IHL 5
+	pkt[0] = 0x45
 	pkt[8] = ttl
-	pkt[9] = 6 // TCP
+	pkt[9] = 6
 	return pkt
 }
 
 func ipv6Packet(hopLimit byte) []byte {
 	pkt := make([]byte, 40)
-	pkt[0] = 0x60 // version 6
+	pkt[0] = 0x60
 	pkt[7] = hopLimit
 	pkt[6] = 6
 	return pkt

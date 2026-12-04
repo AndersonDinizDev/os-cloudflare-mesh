@@ -37,14 +37,10 @@ type Dialer interface {
 const DatagramHeadroom = 1
 
 const (
-	// DefaultInitialDelay is the first reconnect delay after a failure.
 	DefaultInitialDelay = 5 * time.Second
 
-	// DefaultMaxDelay caps the reconnect backoff.
 	DefaultMaxDelay = 60 * time.Second
 
-	// DefaultProbeInterval keeps the node connection alive: the edge drops it
-	// when the session carries no packet for about half a minute.
 	DefaultProbeInterval = 15 * time.Second
 )
 
@@ -59,7 +55,6 @@ type Config struct {
 	InitialDelay  time.Duration
 	MaxDelay      time.Duration
 
-	// Logf receives human readable progress messages. A nil Logf discards them.
 	Logf func(format string, args ...any)
 }
 

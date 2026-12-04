@@ -17,7 +17,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// TUNSIFHEAD enables the 4-byte address-family header. _IOW('t', 96, int).
 const tunSIFHead = 0x80047460
 
 const afHeaderLen = 4

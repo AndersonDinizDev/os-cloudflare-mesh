@@ -24,8 +24,6 @@ type NodeToken struct {
 	TunnelID     string
 	TunnelSecret string
 
-	// raw is kept to forward the exact token to the API. It is unexported so
-	// it can never be printed by accident when the struct is serialized.
 	raw string
 }
 

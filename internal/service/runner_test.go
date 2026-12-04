@@ -33,7 +33,6 @@ func (f *fakeSystem) runner(t *testing.T, dir string) *Runner {
 
 	r.run = func(name string, args ...string) error {
 		f.commands = append(f.commands, append([]string{name}, args...))
-		// Simulate daemon(8) starting a process that writes the PID file.
 		for i, arg := range args {
 			if arg == "--config" && i+1 < len(args) {
 				path := args[i+1]

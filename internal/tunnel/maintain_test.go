@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// fakeDevice feeds packets into the pump and records what the tunnel writes back.
 type fakeDevice struct {
 	inbox   chan []byte
 	outbox  chan []byte
@@ -46,7 +45,6 @@ func (d *fakeDevice) Write(pkt []byte) error {
 
 func (d *fakeDevice) Close() { d.once.Do(func() { close(d.closeCh) }) }
 
-// fakeConn records packets written to the tunnel and can deliver packets back.
 type fakeConn struct {
 	written chan []byte
 	toRead  chan []byte
@@ -91,7 +89,6 @@ func (c *fakeConn) Close() error {
 	return nil
 }
 
-// fakeDialer fails a number of times before handing out connections.
 type fakeDialer struct {
 	mu       sync.Mutex
 	failures int
@@ -178,8 +175,8 @@ func TestMaintainDropsUnforwardable(t *testing.T) {
 
 	go func() { _ = Maintain(ctx, testConfig(dialer, dev)) }()
 
-	dev.push(ipv6Packet(1)) // link-local ND, must be dropped
-	dev.push(ipv4Packet(1)) // same for IPv4 TTL 1
+	dev.push(ipv6Packet(1))
+	dev.push(ipv4Packet(1))
 
 	select {
 	case pkt := <-conn.written:
@@ -187,7 +184,6 @@ func TestMaintainDropsUnforwardable(t *testing.T) {
 	case <-time.After(300 * time.Millisecond):
 	}
 
-	// The pump must still forward the next valid packet.
 	packet := ipv4Packet(64)
 	dev.push(packet)
 
@@ -261,7 +257,6 @@ func TestMaintainReconnectsAfterDrop(t *testing.T) {
 
 	go func() { _ = Maintain(ctx, testConfig(dialer, dev)) }()
 
-	// Closing the read side forces a reconnect.
 	_ = first.Close()
 
 	deadline := time.After(1500 * time.Millisecond)

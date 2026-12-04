@@ -139,8 +139,7 @@ type registerResponse struct {
 	Success bool `json:"success"`
 }
 
-// RegisterNode enrolls this host as a Mesh node and returns the assigned
-// addresses and the edge information.
+// RegisterNode enrolls this host as a Mesh node and returns the assigned addresses and edge information.
 func (c *Client) RegisterNode(ctx context.Context, token *NodeToken, publicKeySPKI []byte, device DeviceInfo) (*Result, error) {
 	if token == nil {
 		return nil, ErrInvalidToken
@@ -301,7 +300,6 @@ func (c *Client) UnregisterNode(ctx context.Context, registrationID, deviceToken
 	return apiErr
 }
 
-// stripPort removes the trailing :port from an IPv4 endpoint.
 func stripPort(value string) string {
 	if value == "" {
 		return ""

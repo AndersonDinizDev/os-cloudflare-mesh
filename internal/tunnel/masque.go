@@ -19,18 +19,13 @@ import (
 )
 
 const (
-	// ZeroTrustSNI is the server name used by Zero Trust registrations.
 	ZeroTrustSNI = "zt-masque.cloudflareclient.com"
 
-	// DefaultPort is the MASQUE edge port when the registration lists none.
 	DefaultPort = 443
 
-	// ConnectURI must not contain template variables: only full-tunnel mode is
-	// supported by connect-ip-go.
 	ConnectURI = "http://cloudflareaccess.com/"
 
-	connectProtocol = "cf-connect-ip"
-	// SETTINGS_H3_DATAGRAM_00, still sent by the client.
+	connectProtocol   = "cf-connect-ip"
 	h3DatagramSetting = 0x276
 	keepAlivePeriod   = time.Second
 	socketBuffer      = 1 << 20
@@ -50,8 +45,6 @@ type Endpoint struct {
 	VirtualNetwork string
 	IncludeRoutes  []string
 
-	// Logf receives non-fatal dial warnings. A nil Logf reports through the
-	// standard logger.
 	Logf func(format string, args ...any)
 }
 
