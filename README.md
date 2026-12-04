@@ -95,6 +95,16 @@ pkg update
 pkg install os-cloudflare-mesh
 ```
 
+## Solução de problemas
+
+- **Status “not running” ou “Stopped”**: confira `configctl cloudflaremesh status`, `pgrep -af cfmesh` e `/var/log/cloudflaremesh/`. Se o nó está habilitado e registrado, `configctl cloudflaremesh configure` reconcilia (boot, mudança de WAN e eventos de VPN também).
+- **Regra não entra no `pf`**: em Interfaces → Assignments a interface `cfmN` precisa de **Enable** e **Lock**. Sem Enable o OPNsense não aplica regras nela.
+- **LAN remota não responde**: são três peças — (1) o CIDR no **Split Tunnels** do perfil (o nó instala essas rotas ao subir); (2) a rota no painel **Networking → Mesh → nó → Routes**; (3) regra de firewall na interface `CLOUDFLARE`. O host de destino também precisa devolver o tráfego pelo OPNsense (gateway da LAN).
+- **Mudou o Split Tunnels e a rota não apareceu**: reaplique o nó (novo registro) — a lista `include_routes` é lida no registro, não em tempo real.
+- **Conexão abre e trava em transferência grande**: é MTU/MSS; ver a seção acima.
+- **403 na API com usuário só-leitura**: é o comportamento esperado da ACL (leitura no status, bloqueio nas ações administrativas).
+- **Atualização de pacote**: `pkg upgrade os-cloudflare-mesh` preserva a configuração do nó; o daemon reinicia e reconecta.
+
 ## Licença
 
 BSD 2-Clause. Ver [LICENSE](LICENSE).
