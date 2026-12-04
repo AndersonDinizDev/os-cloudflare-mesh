@@ -1,6 +1,6 @@
 PORTNAME=	cloudflare-mesh
 DISTVERSIONPREFIX=	v
-DISTVERSION=	0.2.0
+DISTVERSION=	0.2.3
 CATEGORIES=	net
 
 MAINTAINER=	andersondiniz159@gmail.com

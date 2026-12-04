@@ -1,6 +1,6 @@
 PLUGIN_NAME=		cloudflare-mesh
 PLUGIN_VERSION=		0.2
-PLUGIN_REVISION=	1
+PLUGIN_REVISION=	2
 PLUGIN_COMMENT=		Cloudflare Mesh node integration
 PLUGIN_MAINTAINER=	andersondiniz159@gmail.com
 PLUGIN_WWW=		https://github.com/AndersonDinizDev/os-cloudflare-mesh
