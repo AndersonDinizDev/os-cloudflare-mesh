@@ -56,24 +56,55 @@ function cloudflaremesh_services()
     return $services;
 }
 
+function cloudflaremesh_device_name()
+{
+    $model = new \OPNsense\CloudflareMesh\CloudflareMesh();
+    if (!$model->isEnabled()) {
+        return '';
+    }
+    $path = sprintf('/usr/local/etc/cloudflaremesh/nodes/%s.json', $model->nodeUuid());
+    if (!is_file($path)) {
+        return '';
+    }
+    $node = json_decode((string)@file_get_contents($path), true);
+    return is_array($node) && !empty($node['interface_name']) ? (string)$node['interface_name'] : '';
+}
+
+function cloudflaremesh_device_configure($device)
+{
+    $model = new \OPNsense\CloudflareMesh\CloudflareMesh();
+    if (!$model->isEnabled()) {
+        return;
+    }
+
+    $command = sprintf('/usr/local/sbin/cfmesh service start --uuid %s 2>&1', escapeshellarg($model->nodeUuid()));
+    exec($command, $output, $code);
+    if ($code !== 0) {
+        log_msg(sprintf('Cloudflare Mesh: unable to start %s: %s', $device, trim(implode(' ', $output))), LOG_ERR);
+    }
+
+    $deadline = microtime(true) + 5;
+    while (microtime(true) < $deadline) {
+        if (does_interface_exist($device)) {
+            return;
+        }
+        usleep(200000);
+    }
+}
+
 function cloudflaremesh_devices()
 {
     $model = new \OPNsense\CloudflareMesh\CloudflareMesh();
-    $uuid = $model->nodeUuid();
-    $statePath = '/var/run/cfmesh-' . $uuid . '.state.json';
     $names = [];
+    $interface = cloudflaremesh_device_name();
 
-    if (is_file($statePath)) {
-        $state = json_decode((string)@file_get_contents($statePath), true);
-        $interface = is_array($state) ? ($state['interface'] ?? '') : '';
-        if ($interface !== '') {
-            $name = (string)$model->name;
-            $names[$interface] = [
-                'descr' => sprintf('%s (Cloudflare Mesh - %s)', $interface, $name),
-                'ifdescr' => $name,
-                'name' => $interface,
-            ];
-        }
+    if ($interface !== '') {
+        $name = (string)$model->name;
+        $names[$interface] = [
+            'descr' => sprintf('%s (Cloudflare Mesh - %s)', $interface, $name),
+            'ifdescr' => $name,
+            'name' => $interface,
+        ];
     }
 
     return [[
@@ -82,6 +113,7 @@ function cloudflaremesh_devices()
         'spoofmac' => false,
         'type' => 'cloudflaremesh',
         'volatile' => true,
+        'function' => 'cloudflaremesh_device_configure',
         'names' => $names,
     ]];
 }

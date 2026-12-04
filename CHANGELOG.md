@@ -13,6 +13,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   without a manual `route add`. Routes the daemon did not create are never
   touched, and every route it installs is removed when the node stops.
 
+### Fixed
+
+- The plugin starts the node before OPNsense configures the assigned
+  interface, so the boot log no longer reports the Cloudflare Mesh interface
+  as nonexistent.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added
