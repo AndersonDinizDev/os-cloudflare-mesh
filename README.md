@@ -33,9 +33,20 @@ A GUI da v1 fica **100% em inglês**, por decisão de escopo. As strings já seg
 
 ## Rotas e firewall
 
-- **Painel da Cloudflare:** as rotas CIDR das sub-redes que o nó deve alcançar (ex.: `192.168.1.0/24` → nó). O OPNsense não cria essas rotas.
+- **Painel da Cloudflare:** as rotas CIDR das sub-redes que a Cloudflare deve entregar **ao** nó (ex.: `192.168.1.0/24` → nó). Ficam só no painel; o nó não as armazena.
+- **Split Tunnels (perfil do dispositivo):** as sub-redes que o nó deve enviar **para dentro** do túnel. O registro devolve essa lista em `include_routes`, e o daemon a instala como rotas via `cfmN`, removendo ao parar. As faixas internas da Cloudflare (`100.64.0.0/10`, `172.64.128.0/20`, `2606:4700:cf1::/48`, `2606:4700:0cf1::/48`) são ignoradas de propósito. Mudou o Split Tunnels? Reaplique o nó (novo registro) para atualizar a lista.
 - **Rota local da Mesh:** o daemon adiciona automaticamente `100.96.0.0/12` via interface `cfmN` ao subir e remove ao parar, como o cliente oficial da Cloudflare. Não é necessário criar gateway ou rota estática na mão.
 - **Firewall:** ao atribuir `cfmN` em Interfaces → Assignments, marque **Enable** e **Lock**; sem o Enable a interface não entra no ruleset e a regra não é aplicada. As regras na interface decidem o que pode entrar e sair; o OPNsense bloqueia por padrão uma interface nova.
+
+## MTU e fragmentação
+
+O nó usa **MTU 1300** na interface `cfmN`, o mesmo valor do cliente oficial. O OPNsense informa esse limite aos hosts da LAN por ICMP (PMTUD), então quem respeita PMTUD ajusta sozinho.
+
+Para equipamentos que ignoram PMTUD (câmeras, IoT, servidores antigos), a Cloudflare recomenda MTU **1280** no host de origem ou **MSS 1240** na interface `CLOUDFLARE` (Interfaces → CLOUDFLARE → MSS), porque `1280 − 20 (IP) − 20 (TCP) = 1240`.
+
+A dupla encapsulação (nó → Cloudflare → nó) adiciona overhead: pacotes perto de 1460 bytes podem passar de 1500 no caminho e ser descartados.
+
+Medição de laboratório (04/12/2026): ICMP acima de 1236 bytes não retornou na faixa Mesh, mas transferências TCP de 5 MB passaram com MTU 1300 — o limite apareceu só no ICMP. Se uma conexão abrir e travar em transferência grande, o ajuste é MTU/MSS, não firewall.
 
 ## Estrutura
 
