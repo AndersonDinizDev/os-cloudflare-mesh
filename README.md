@@ -19,6 +19,8 @@ Novos registros usam a interface estável `cfm0`. Um nó existente é migrado au
 
 O botão **Stop** do widget de serviço é temporário: boot, mudança de WAN e eventos de VPN reconciliam e reiniciam nós **habilitados**. Para manter o nó parado, desmarque **Enabled** e clique **Apply** (ou use `cfmesh unregister` pela API/CLI para remover a réplica).
 
+A seção **Node actions → Unregister** para o daemon, remove a réplica na Cloudflare e apaga as chaves locais; as configurações do nó (nome, MTU, interface e regras) são mantidas. Para reconectar, cole um token novo e aplique.
+
 ## Requisitos
 
 - OPNsense 26.7 (FreeBSD 15.1, amd64)

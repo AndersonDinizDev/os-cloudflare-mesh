@@ -81,6 +81,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   reconnect loop.
 - CI: gofmt, `go vet`, `go test -race`, golangci-lint, `php -l` and a plugin
   layout check.
+- The Node page has a Node actions section with an Unregister action that
+  stops the daemon, removes the Cloudflare replica and drops the local node
+  keys while keeping the local settings.
 
 ### Packaging
 
@@ -118,6 +121,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The status page reads the daemon state files directly, so a running tunnel
+  is reported Online even when the web PHP cannot signal the PID; the
+  read-only status API no longer depends on configd.
+- The Node page's Unregister action uses the OPNsense `ajaxCall` helper, so
+  the confirmation actually calls the API.
 - Clean installs now complete the 0.3.0 model migration: the node name has a
   default and the migration ignores the absent legacy node list.
 - **Cloudflare now records the node connection.** The edge only does it after

@@ -29,17 +29,12 @@
 namespace OPNsense\CloudflareMesh\Api;
 
 use OPNsense\Base\ApiControllerBase;
-use OPNsense\Core\Backend;
+use OPNsense\CloudflareMesh\CloudflareMesh;
 
 class StatusController extends ApiControllerBase
 {
     public function statusAction()
     {
-        $raw = trim((new Backend())->configdRun('cloudflaremesh status-json'));
-        $decoded = json_decode($raw, true);
-        if (is_array($decoded)) {
-            return $decoded;
-        }
-        return ['nodes' => []];
+        return ['nodes' => array_values((new CloudflareMesh())->status())];
     }
 }
