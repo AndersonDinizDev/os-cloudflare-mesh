@@ -2,7 +2,7 @@
 
 Plugin nativo do [OPNsense](https://opnsense.org) para conectar o firewall à rede privada **Cloudflare Mesh** como **nó** (participante que anuncia rotas CIDR), usando MASQUE/QUIC (Connect-IP).
 
-> **Status: Fase G em andamento.** As fases A–F estão validadas em laboratório; o empacotamento FreeBSD/OPNsense está em construção. Escopo, arquitetura e fases em [PLANO.md](PLANO.md).
+> **Status: fases A–H concluídas.** O plugin está validado em laboratório e instalado em um OPNsense 26.7 de produção. As correções e o hardening pendentes estão na Fase I do plano. Escopo, arquitetura e fases em [PLANO.md](PLANO.md).
 
 ## O que o plugin fará
 
