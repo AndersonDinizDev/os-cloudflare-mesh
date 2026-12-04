@@ -2,9 +2,9 @@
 
 Plugin nativo do [OPNsense](https://opnsense.org) para conectar o firewall à rede privada **Cloudflare Mesh** como **nó** (participante que anuncia rotas CIDR), usando MASQUE/QUIC (Connect-IP).
 
-> **Status: fases A–H concluídas.** O plugin está validado em laboratório e instalado em um OPNsense 26.7 de produção. As correções e o hardening pendentes estão na Fase I do plano. Escopo, arquitetura e fases em [PLANO.md](PLANO.md).
+> **Status: em uso em produção.** O plugin roda em um OPNsense 26.7 real, com pacotes assinados (`cloudflare-mesh-0.2.3` + `os-cloudflare-mesh-0.2_2`). Segurança, rotas do perfil, ordem de boot, MTU e documentação concluídos; falta o upstream no FreeBSD/OPNsense. Histórico e detalhes em [CHANGELOG.md](CHANGELOG.md).
 
-## O que o plugin fará
+## O que o plugin faz
 
 - Registra o OPNsense como **nó de Mesh** a partir do token gerado no painel da Cloudflare.
 - Abre um túnel MASQUE/QUIC e cria uma interface TUN atribuível (`cfm0`, `cfm1`, …).
@@ -64,28 +64,30 @@ Mk/plugins.mk            # regras de empacotamento
 
 O projeto gera dois pacotes:
 
-- `cloudflare-mesh-0.2.0.pkg` — daemon, construído pelo port `net/cloudflare-mesh`;
-- `os-cloudflare-mesh-0.2_1.pkg` — plugin, dependente do pacote do port.
+- `cloudflare-mesh-0.2.3.pkg` — daemon, construído pelo port `net/cloudflare-mesh`;
+- `os-cloudflare-mesh-0.2_2.pkg` — plugin, dependente do pacote do port.
 
-Os dois ficam no mesmo repositório `pkg`. Num OPNsense com o repositório configurado:
-
-```sh
-pkg install os-cloudflare-mesh
-```
-
-O plugin não contém o binário; o `pkg` instala o daemon como dependência.
+Os dois ficam no mesmo repositório `pkg`. O plugin não contém o binário; o `pkg`
+instala o daemon como dependência.
 
 ## Repositório pkg
 
-O laboratório usa um repositório `file://` sem assinatura. Em produção, assine
-com `pkg-key`, sirva por HTTPS e use `signature_type: fingerprints`.
+Os pacotes são publicados em um repositório **assinado** (RSA). O firewall
+verifica o catálogo com a chave pública antes de instalar; um catálogo alterado
+é recusado com `signature verification failure` e o `pkg` remove o repositório.
 
-Exemplo de `/usr/local/etc/pkg/repos/cloudflare-mesh-lab.conf`:
+```sh
+mkdir -p /usr/local/etc/pkg/keys
+cp repo.pub /usr/local/etc/pkg/keys/cloudflare-mesh.pub
+```
+
+Exemplo de `/usr/local/etc/pkg/repos/cloudflare-mesh.conf`:
 
 ```yaml
-cloudflare-mesh-lab: {
-  url: "file:///caminho/do/repo",
-  signature_type: "none",
+cloudflare-mesh: {
+  url: "file:///root/repo",
+  signature_type: "pubkey",
+  pubkey: "/usr/local/etc/pkg/keys/cloudflare-mesh.pub",
   enabled: yes
 }
 ```
@@ -94,6 +96,9 @@ cloudflare-mesh-lab: {
 pkg update
 pkg install os-cloudflare-mesh
 ```
+
+Para distribuir por rede, sirva a pasta do repositório por HTTPS. A chave
+privada de assinatura fica fora do firewall.
 
 ## Solução de problemas
 
