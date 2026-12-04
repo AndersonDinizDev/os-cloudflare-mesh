@@ -18,6 +18,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          check-latest: true
 
       - name: gofmt
         run: |
@@ -46,6 +47,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          check-latest: true
       - name: install scanners
         run: |
           go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
@@ -64,6 +66,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          check-latest: true
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
