@@ -20,9 +20,6 @@ var (
 const alpnH3 = "h3"
 
 // TLSConfig builds the mutual-TLS configuration used against the MASQUE edge.
-//
-// InsecureSkipVerify is intentional: the edge uses an internal PKI, so trust
-// comes from the fixed endpoint plus the key pinned below.
 func TLSConfig(privateKeyDER, certificateDER []byte, pinnedKeyPEM, sni string) (*tls.Config, error) {
 	if len(privateKeyDER) == 0 {
 		return nil, ErrNoPrivateKey
@@ -42,7 +39,7 @@ func TLSConfig(privateKeyDER, certificateDER []byte, pinnedKeyPEM, sni string) (
 			PrivateKey:  key,
 		}},
 		ServerName:         sni,
-		InsecureSkipVerify: true,
+		InsecureSkipVerify: true, // #nosec G402 -- the edge certificate is pinned in VerifyConnection
 		MinVersion:         tls.VersionTLS13,
 		NextProtos:         []string{alpnH3},
 	}
@@ -52,15 +49,11 @@ func TLSConfig(privateKeyDER, certificateDER []byte, pinnedKeyPEM, sni string) (
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", ErrBadPin, err)
 		}
-		cfg.VerifyPeerCertificate = func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
-			if len(rawCerts) == 0 {
+		cfg.VerifyConnection = func(state tls.ConnectionState) error {
+			if len(state.PeerCertificates) == 0 {
 				return errors.New("tunnel: peer sent no certificate")
 			}
-			cert, err := x509.ParseCertificate(rawCerts[0])
-			if err != nil {
-				return err
-			}
-			peerKey, ok := cert.PublicKey.(*ecdsa.PublicKey)
+			peerKey, ok := state.PeerCertificates[0].PublicKey.(*ecdsa.PublicKey)
 			if !ok {
 				return errors.New("tunnel: peer certificate is not ECDSA")
 			}
@@ -74,7 +67,6 @@ func TLSConfig(privateKeyDER, certificateDER []byte, pinnedKeyPEM, sni string) (
 	return cfg, nil
 }
 
-// parseECPrivateKey accepts PKCS#8 (what openssl genpkey emits) and SEC 1.
 func parseECPrivateKey(der []byte) (*ecdsa.PrivateKey, error) {
 	if key, err := x509.ParsePKCS8PrivateKey(der); err == nil {
 		ec, ok := key.(*ecdsa.PrivateKey)

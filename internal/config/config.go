@@ -1,5 +1,4 @@
-// Package config defines the runtime configuration consumed by the daemon and
-// the persisted enrollment state produced by the register command.
+// Package config defines the runtime configuration consumed by the daemon.
 package config
 
 import (
@@ -11,22 +10,16 @@ import (
 )
 
 const (
-	// BaseDir is the root directory for node configuration.
 	BaseDir = "/usr/local/etc/cloudflaremesh"
 
-	// NodesDir holds one JSON file per node.
 	NodesDir = BaseDir + "/nodes"
 
-	// RunDir holds the daemon PID files.
 	RunDir = "/var/run"
 
-	// FileMode is the permission bits of a saved node configuration.
 	FileMode os.FileMode = 0o600
 
-	// DirMode is the permission bits of the nodes directory.
 	DirMode os.FileMode = 0o700
 
-	// DefaultMTU is the interface MTU used when a node does not set one.
 	DefaultMTU = 1300
 )
 
@@ -113,7 +106,7 @@ func PathFor(uuid string) string {
 
 // Load reads and validates a node configuration from disk.
 func Load(path string) (*Node, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- path is built under /usr/local/etc/cloudflaremesh/nodes
 	if err != nil {
 		return nil, err
 	}

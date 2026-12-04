@@ -12,8 +12,7 @@ import (
 	"github.com/AndersonDinizDev/os-cloudflare-mesh/internal/config"
 )
 
-// ListNodes loads every node configuration in dir. A missing directory yields
-// no nodes and no error.
+// ListNodes loads every node configuration in dir. A missing directory yields no nodes and no error.
 func ListNodes(dir string) ([]*config.Node, error) {
 	if dir == "" {
 		dir = config.NodesDir
@@ -62,10 +61,9 @@ func PIDAlive(pid int) bool {
 	return process.Signal(syscall.Signal(0)) == nil
 }
 
-// ReadPID returns the PID stored in path, or 0 when the file is missing or
-// unreadable.
+// ReadPID returns the PID stored in path, or 0 when the file is missing or unreadable.
 func ReadPID(path string) int {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- the daemon builds this path under /var/run
 	if err != nil {
 		return 0
 	}

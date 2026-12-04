@@ -65,11 +65,11 @@ func Write(path string, report Report) error {
 	defer os.Remove(name)
 
 	if err := tmp.Chmod(FileMode); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return fmt.Errorf("state: chmod: %w", err)
 	}
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return fmt.Errorf("state: write: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
@@ -82,7 +82,7 @@ func Write(path string, report Report) error {
 }
 
 func Read(path string) (*Report, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- the daemon builds this path under /var/run
 	if err != nil {
 		return nil, err
 	}

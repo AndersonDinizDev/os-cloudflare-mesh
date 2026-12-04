@@ -41,7 +41,7 @@ func NewRunner(binary string) *Runner {
 		DaemonPath: defaultDaemonPath,
 		LogDir:     defaultLogDir,
 		run: func(name string, args ...string) error {
-			return exec.Command(name, args...).Run()
+			return exec.Command(name, args...).Run() // #nosec G204 -- the binary path and flags are fixed by the service
 		},
 		alive: PIDAlive,
 		signal: func(pid int, sig syscall.Signal) error {
@@ -56,8 +56,7 @@ func NewRunner(binary string) *Runner {
 	}
 }
 
-// Start launches the daemon for one node. It is idempotent: an already running
-// node is left untouched.
+// Start launches the daemon for one node. It is idempotent: an already running node is left untouched.
 func (r *Runner) Start(node *config.Node) error {
 	if r.isRunning(node) {
 		return nil
@@ -66,7 +65,7 @@ func (r *Runner) Start(node *config.Node) error {
 	if r.Binary == "" {
 		return errors.New("service: binary path is required")
 	}
-	if err := os.MkdirAll(r.LogDir, 0o755); err != nil {
+	if err := os.MkdirAll(r.LogDir, 0o750); err != nil {
 		return err
 	}
 
@@ -87,7 +86,6 @@ func (r *Runner) Start(node *config.Node) error {
 	return fmt.Errorf("service: %s did not start, see %s", node.UUID, logFile)
 }
 
-// isRunning reports whether the node has a live PID file.
 func (r *Runner) isRunning(node *config.Node) bool {
 	pid := ReadPID(node.PIDFile)
 	return pid > 0 && r.alive(pid)
@@ -130,7 +128,6 @@ func (r *Runner) StopAll(dir string) (string, error) {
 	return r.applyAll(dir, "stopped", r.Stop)
 }
 
-// applyAll runs action for every node and summarises the outcome.
 func (r *Runner) applyAll(dir, verb string, action func(*config.Node) error) (string, error) {
 	nodes, err := ListNodes(dir)
 	if err != nil {

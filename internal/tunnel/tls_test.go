@@ -4,6 +4,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
@@ -71,17 +72,25 @@ func TestTLSConfigPinsPeerKey(t *testing.T) {
 	if len(cfg.Certificates) != 1 {
 		t.Fatalf("Certificates = %d, want 1", len(cfg.Certificates))
 	}
-	if cfg.VerifyPeerCertificate == nil {
-		t.Fatal("VerifyPeerCertificate is nil; pinning was not installed")
+	if cfg.VerifyConnection == nil {
+		t.Fatal("VerifyConnection is nil; pinning was not installed")
 	}
 
-	if err := cfg.VerifyPeerCertificate([][]byte{kp.cert}, nil); err != nil {
-		t.Errorf("VerifyPeerCertificate(matching cert) = %v, want nil", err)
+	matching, err := x509.ParseCertificate(kp.cert)
+	if err != nil {
+		t.Fatalf("x509.ParseCertificate() error = %v, want nil", err)
+	}
+	if err := cfg.VerifyConnection(tls.ConnectionState{PeerCertificates: []*x509.Certificate{matching}}); err != nil {
+		t.Errorf("VerifyConnection(matching cert) = %v, want nil", err)
 	}
 
 	other := newTestKeyPair(t)
-	if err := cfg.VerifyPeerCertificate([][]byte{other.cert}, nil); !errors.Is(err, ErrPeerKeyMismatch) {
-		t.Errorf("VerifyPeerCertificate(other cert) = %v, want ErrPeerKeyMismatch", err)
+	otherCert, err := x509.ParseCertificate(other.cert)
+	if err != nil {
+		t.Fatalf("x509.ParseCertificate() error = %v, want nil", err)
+	}
+	if err := cfg.VerifyConnection(tls.ConnectionState{PeerCertificates: []*x509.Certificate{otherCert}}); !errors.Is(err, ErrPeerKeyMismatch) {
+		t.Errorf("VerifyConnection(other cert) = %v, want ErrPeerKeyMismatch", err)
 	}
 }
 
@@ -92,8 +101,8 @@ func TestTLSConfigAllowsPinningToBeOmitted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TLSConfig() error = %v, want nil", err)
 	}
-	if cfg.VerifyPeerCertificate != nil {
-		t.Error("cfg.VerifyPeerCertificate = non-nil, want nil without a pin")
+	if cfg.VerifyConnection != nil {
+		t.Error("cfg.VerifyConnection = non-nil, want nil without a pin")
 	}
 }
 

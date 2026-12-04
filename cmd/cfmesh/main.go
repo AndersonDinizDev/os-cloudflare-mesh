@@ -1,4 +1,3 @@
-// Command cfmesh is the Cloudflare Mesh backend for the OPNsense plugin.
 package main
 
 import (
@@ -285,7 +284,7 @@ func readToken(path string, stdin io.Reader) (*register.NodeToken, error) {
 	var raw string
 
 	if path != "" {
-		data, err := os.ReadFile(path)
+		data, err := os.ReadFile(path) // #nosec G304 -- the operator chooses the token file path
 		if err != nil {
 			return nil, fmt.Errorf("read token file: %w", err)
 		}
@@ -503,7 +502,6 @@ func runService(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
-// writeSummary prints the runner summary and maps the error to an exit code.
 func writeSummary(stdout, stderr io.Writer, summary string, err error) int {
 	fmt.Fprintln(stdout, summary)
 	if err != nil {
@@ -618,7 +616,6 @@ func decodeBase64(value string) ([]byte, error) {
 	return base64.StdEncoding.DecodeString(value)
 }
 
-// firstPort returns the first advertised port, or 0 to use the endpoint default.
 func firstPort(ports []int) int {
 	if len(ports) == 0 {
 		return 0
@@ -630,7 +627,7 @@ func writePID(path string) error {
 	if path == "" {
 		return nil
 	}
-	return os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644)
+	return os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600)
 }
 
 func removePID(path string) {
