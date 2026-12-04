@@ -345,6 +345,14 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "cfmesh: "+format+"\n", args...)
 	}
 
+	profileRoutes, ignored := config.RemoteRoutes(node.Registration.IncludeRoutes)
+	logf("routes: %d to install, %d ignored", len(profileRoutes), len(ignored))
+	routes := tun.NewRoutes(device.Name())
+	if err := routes.Apply(profileRoutes); err != nil {
+		logf("routes: %v", err)
+	}
+	defer func() { _ = routes.Remove() }()
+
 	dialer, err := newDialer(tunnel.Endpoint{
 		HostV4:         node.Registration.EndpointV4,
 		HostV6:         node.Registration.EndpointV6,

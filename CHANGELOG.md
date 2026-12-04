@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The daemon installs the routes advertised by the device profile (Split
+  Tunnels) that are not Cloudflare-internal, so a node reaches remote sites
+  without a manual `route add`. Routes the daemon did not create are never
+  touched, and every route it installs is removed when the node stops.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added
