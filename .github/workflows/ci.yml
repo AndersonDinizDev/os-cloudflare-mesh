@@ -37,6 +37,24 @@ jobs:
       - name: coverage summary
         run: go tool cover -func=coverage.out | tail -n 1
 
+  security:
+    name: security (gosec, govulncheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: install scanners
+        run: |
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+      - name: gosec
+        run: '"$(go env GOPATH)/bin/gosec" -quiet ./...'
+      - name: govulncheck
+        run: '"$(go env GOPATH)/bin/govulncheck" ./...'
+
   lint:
     name: golangci-lint
     runs-on: ubuntu-latest
