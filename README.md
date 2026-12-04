@@ -1,18 +1,20 @@
 # os-cloudflare-mesh
 
-Plugin do [OPNsense](https://opnsense.org) que conecta o firewall à rede privada **Cloudflare Mesh** como nó, usando MASQUE/QUIC (Connect-IP). Registra o nó pelo token do painel, cria a interface TUN `cfm0`, mantém o túnel e instala as rotas. Roteamento, NAT e firewall continuam com o OPNsense.
+An [OPNsense](https://opnsense.org) plugin that connects the firewall to a private **Cloudflare Mesh** network as a node, using MASQUE/QUIC (Connect-IP). It registers the node with the token from the Cloudflare dashboard, creates the TUN interface `cfm0`, keeps the tunnel up and installs the routes. Routing, NAT and firewall stay with OPNsense.
 
-> **Status:** em uso em produção no OPNsense 26.7, com pacotes assinados `cloudflare-mesh-0.2.3` e `os-cloudflare-mesh-0.2_2`. Falta o upstream no FreeBSD e no OPNsense. Histórico em [CHANGELOG.md](CHANGELOG.md).
+[Português](README.pt-BR.md)
 
-## Requisitos
+> **Status:** running in production on OPNsense 26.7, with signed packages `cloudflare-mesh-0.2.3` and `os-cloudflare-mesh-0.2_2`. Upstreaming to FreeBSD and OPNsense is pending. History in [CHANGELOG.md](CHANGELOG.md).
+
+## Requirements
 
 - OPNsense 26.7 (FreeBSD 15.1, amd64)
-- Conta Cloudflare com Zero Trust ativo (o plano Free atende)
-- Perfil de dispositivo em MASQUE
+- Cloudflare account with Zero Trust enabled (the Free plan is enough)
+- Device profile using MASQUE
 
-## Instalação
+## Installation
 
-Os pacotes ficam em um repositório assinado (RSA). O firewall verifica o catálogo com a chave pública, e um catálogo alterado é recusado com `signature verification failure`.
+Packages come from a signed (RSA) repository. The firewall checks the catalogue with the public key, and a modified catalogue is rejected with `signature verification failure`.
 
 ```sh
 mkdir -p /usr/local/etc/pkg/keys
@@ -34,53 +36,53 @@ pkg update
 pkg install os-cloudflare-mesh
 ```
 
-O `pkg` instala o plugin e o daemon como dependência. Para distribuir por rede, sirva a pasta do repositório por HTTPS. A chave privada de assinatura fica fora do firewall.
+`pkg` installs the plugin and the daemon as a dependency. To distribute over the network, serve the repository folder over HTTPS. The signing private key stays off the firewall.
 
-## Nó
+## Node
 
-Um nó por firewall, em um formulário único: Enabled, Name, Description, Token, MTU e reconnect. O token é usado no registro e não é gravado no `config.xml`. Alta disponibilidade é o mesmo token em outro OPNsense, não dois nós na mesma máquina.
+One node per firewall, configured in a single form: Enabled, Name, Description, Token, MTU and reconnect. The token is used for registration and is never stored in `config.xml`. High availability means the same token on another OPNsense, not two nodes on the same machine.
 
-O botão **Stop** é temporário: boot, mudança de WAN e eventos de VPN reconciliam e reiniciam nós habilitados. Para manter o nó parado, desmarque **Enabled** e clique **Apply**.
+The **Stop** button is temporary: boot, WAN changes and VPN events reconcile and restart enabled nodes. To keep the node stopped, clear **Enabled** and click **Apply**.
 
-**Node actions > Unregister** para o daemon, remove a réplica na Cloudflare e apaga as chaves locais, mantendo nome, MTU, interface e regras. Para reconectar, cole um token novo e aplique.
+**Node actions > Unregister** stops the daemon, removes the Cloudflare replica and deletes the local keys, keeping name, MTU, interface and rules. To reconnect, paste a new token and apply.
 
-## Rotas e firewall
+## Routes and firewall
 
-- **Painel da Cloudflare:** rotas CIDR que a Cloudflare deve entregar ao nó, por exemplo `192.168.1.0/24`. Ficam só no painel.
-- **Split Tunnels:** sub-redes que o nó deve enviar para dentro do túnel. O registro devolve a lista em `include_routes`, e o daemon a instala via `cfmN`, removendo ao parar. As faixas internas da Cloudflare (`100.64.0.0/10`, `172.64.128.0/20`, `2606:4700:cf1::/48`, `2606:4700:0cf1::/48`) são ignoradas de propósito. Depois de mudar o Split Tunnels, reaplique o nó para atualizar a lista.
-- **Rota da Mesh:** o daemon instala `100.96.0.0/12` via `cfmN` ao subir e remove ao parar. Não é preciso criar gateway nem rota estática.
-- **Firewall:** em Interfaces > Assignments, atribua `cfmN` com **Enable** e **Lock**. Sem Enable a interface não entra no ruleset e a regra não é aplicada. O OPNsense bloqueia por padrão uma interface nova.
+- **Cloudflare dashboard:** CIDR routes that Cloudflare should deliver to the node, for example `192.168.1.0/24`. They live only in the dashboard.
+- **Split Tunnels:** subnets the node should send into the tunnel. Registration returns the list in `include_routes`, and the daemon installs it via `cfmN`, removing it on stop. Cloudflare-internal ranges (`100.64.0.0/10`, `172.64.128.0/20`, `2606:4700:cf1::/48`, `2606:4700:0cf1::/48`) are skipped on purpose. After changing Split Tunnels, re-apply the node to refresh the list.
+- **Mesh route:** the daemon installs `100.96.0.0/12` via `cfmN` on start and removes it on stop. No gateway or static route is needed.
+- **Firewall:** in Interfaces > Assignments, assign `cfmN` with **Enable** and **Lock**. Without Enable the interface does not enter the ruleset and the rule is not applied. OPNsense blocks new interfaces by default.
 
 ## MTU
 
-O nó usa MTU 1300 em `cfmN`, o mesmo do cliente oficial. O OPNsense informa o limite aos hosts da LAN por ICMP (PMTUD).
+The node uses MTU 1300 on `cfmN`, the same as the official client. OPNsense reports the limit to LAN hosts via ICMP (PMTUD).
 
-Para equipamentos que ignoram PMTUD, a Cloudflare recomenda MTU 1280 no host de origem ou MSS 1240 na interface `CLOUDFLARE` (Interfaces > CLOUDFLARE > MSS), porque 1280 menos 20 de IP e 20 de TCP dá 1240. A dupla encapsulação adiciona overhead, e pacotes perto de 1460 bytes podem ser descartados.
+For devices that ignore PMTUD, Cloudflare recommends MTU 1280 on the source host or MSS 1240 on the `CLOUDFLARE` interface (Interfaces > CLOUDFLARE > MSS), because 1280 minus 20 for IP and 20 for TCP is 1240. Double encapsulation adds overhead, and packets near 1460 bytes may be dropped.
 
-Se uma conexão abrir e travar em transferência grande, o ajuste é MTU ou MSS, não firewall.
+If a connection opens and then stalls on a large transfer, the fix is MTU or MSS, not firewall.
 
-## Solução de problemas
+## Troubleshooting
 
-- **Status "not running":** veja `configctl cloudflaremesh status`, `pgrep -af cfmesh` e `/var/log/cloudflaremesh/`. `configctl cloudflaremesh configure` reconcilia um nó habilitado.
-- **Regra não entra no `pf`:** confira **Enable** e **Lock** na interface em Interfaces > Assignments.
-- **LAN remota não responde:** confira o CIDR no Split Tunnels, a rota no painel em Networking > Mesh > Routes e a regra na interface `CLOUDFLARE`. O host de destino precisa devolver o tráfego pelo OPNsense.
-- **Split Tunnels mudou e a rota não apareceu:** reaplique o nó, porque a lista é lida no registro.
-- **403 na API com usuário só-leitura:** comportamento esperado da ACL.
+- **Status "not running":** check `configctl cloudflaremesh status`, `pgrep -af cfmesh` and `/var/log/cloudflaremesh/`. `configctl cloudflaremesh configure` reconciles an enabled node.
+- **Rule not in `pf`:** check **Enable** and **Lock** on the interface in Interfaces > Assignments.
+- **Remote LAN unreachable:** check the CIDR in Split Tunnels, the route in Networking > Mesh > Routes and the rule on the `CLOUDFLARE` interface. The destination host must send its return traffic through OPNsense.
+- **Split Tunnels changed and the route did not appear:** re-apply the node, because the list is read at registration.
+- **403 from the API as a read-only user:** expected ACL behaviour.
 
-## Estrutura
+## Layout
 
 ```
 net/cloudflare-mesh/        plugin (Makefile, pkg-descr, src/)
-ports/net/cloudflare-mesh/  port FreeBSD do daemon
-cmd/cfmesh/                 binário
-internal/                   daemon MASQUE, TUN, registro, serviço, estado
-Mk/                         regras de empacotamento
+ports/net/cloudflare-mesh/  FreeBSD port for the daemon
+cmd/cfmesh/                 binary
+internal/                   MASQUE daemon, TUN, registration, service, state
+Mk/                         packaging rules
 ```
 
-## Idioma
+## Language
 
-A GUI está em inglês, seguindo o padrão do OPNsense (gettext no PHP, lang._ no Volt, labels nos forms XML). A tradução entra depois do plugin ser aceito no tree oficial.
+The GUI is in English, following OPNsense conventions (gettext in PHP, lang._ in Volt, labels in the XML forms). Translation comes after the plugin is accepted upstream.
 
-## Licença
+## License
 
-BSD 2-Clause. Ver [LICENSE](LICENSE).
+BSD 2-Clause. See [LICENSE](LICENSE).
