@@ -11,6 +11,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - The default interface MTU is now 1236 (was 1300), so OPNsense advertises
   MSS 1196 and full-size TCP segments stay inside the tunnel. A production path
   dropped packets above about 1236 bytes, which stalled large transfers.
+- The QUIC socket buffer is now 4 MiB (was 1 MiB). The old value capped the
+  tunnel around 22 Mbps at 300 ms of RTT; 4 MiB fits under the default
+  `kern.ipc.maxsockbuf` and keeps the window open on high-latency paths.
 
 ## [0.2.3] - 2026-12-04
 

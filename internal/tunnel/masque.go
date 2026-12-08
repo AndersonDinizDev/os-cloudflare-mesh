@@ -28,7 +28,7 @@ const (
 	connectProtocol   = "cf-connect-ip"
 	h3DatagramSetting = 0x276
 	keepAlivePeriod   = time.Second
-	socketBuffer      = 1 << 20
+	socketBuffer      = 4 << 20
 )
 
 // Endpoint is everything needed to reach the MASQUE edge for one node.
