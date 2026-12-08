@@ -1,5 +1,5 @@
-TIMESTAMP = 1796762864
-SHA256 (go/net_cloudflare-mesh/cloudflare-mesh-v0.2.4/v0.2.4.mod) = 1cb8d2a899ec983813fff59d26d568391cdc361793260d5457db93a813b849dd
-SIZE (go/net_cloudflare-mesh/cloudflare-mesh-v0.2.4/v0.2.4.mod) = 479
-SHA256 (go/net_cloudflare-mesh/cloudflare-mesh-v0.2.4/v0.2.4.zip) = 2e1571438b04e92a5ad0fec1d8c3ca6b58b6d67bfaa7b256e4824bf57995f7d2
-SIZE (go/net_cloudflare-mesh/cloudflare-mesh-v0.2.4/v0.2.4.zip) = 124426
+TIMESTAMP = 1796764291
+SHA256 (go/net_cloudflare-mesh/cloudflare-mesh-v0.2.5/v0.2.5.mod) = 1cb8d2a899ec983813fff59d26d568391cdc361793260d5457db93a813b849dd
+SIZE (go/net_cloudflare-mesh/cloudflare-mesh-v0.2.5/v0.2.5.mod) = 479
+SHA256 (go/net_cloudflare-mesh/cloudflare-mesh-v0.2.5/v0.2.5.zip) = 01648dea9ba628f6febe1877e4a609aadf9e6f74a23073b5e198381f7b6c1d50
+SIZE (go/net_cloudflare-mesh/cloudflare-mesh-v0.2.5/v0.2.5.zip) = 124618
