@@ -20,7 +20,7 @@ const (
 
 	DirMode os.FileMode = 0o700
 
-	DefaultMTU = 1300
+	DefaultMTU = 1236
 )
 
 // Validation errors returned by Validate.

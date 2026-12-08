@@ -39,7 +39,7 @@ const usageText = `cfmesh — Cloudflare Mesh backend for OPNsense
 
 Usage:
   cfmesh version
-  cfmesh register --uuid <uuid> [--name <device-name>] [--ifname cfm0] [--mtu 1300] [--token-file <path>] [--json]
+  cfmesh register --uuid <uuid> [--name <device-name>] [--ifname cfm0] [--mtu 1236] [--token-file <path>] [--json]
   cfmesh unregister --uuid <uuid> [--dir <nodes-dir>] [--json]
   cfmesh daemon --config <path>
   cfmesh status [--json] [--uuid <uuid>] [--dir <nodes-dir>]

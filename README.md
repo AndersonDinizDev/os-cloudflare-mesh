@@ -55,11 +55,13 @@ The **Stop** button is temporary: boot, WAN changes and VPN events reconcile and
 
 ## MTU
 
-The node uses MTU 1300 on `cfmN`, the same as the official client. OPNsense reports the limit to LAN hosts via ICMP (PMTUD).
+The node creates `cfmN` with MTU 1236, so OPNsense advertises MSS 1196 (1236 minus 40 for the IPv4 and TCP headers) to Mesh peers.
 
-For devices that ignore PMTUD, Cloudflare recommends MTU 1280 on the source host or MSS 1240 on the `CLOUDFLARE` interface (Interfaces > CLOUDFLARE > MSS), because 1280 minus 20 for IP and 20 for TCP is 1240. Double encapsulation adds overhead, and packets near 1460 bytes may be dropped.
+The value is deliberately conservative. The tunnel adds encapsulation, and on a measured production path packets above about 1236 bytes were dropped while smaller ones passed. With a larger MTU a full TCP segment never leaves the tunnel and the connection stalls on the first large transfer.
 
-If a connection opens and then stalls on a large transfer, the fix is MTU or MSS, not firewall.
+If a node still runs the old default (1300) or you raise the MTU, set **MSS 1236** on the `CLOUDFLARE` interface (Interfaces > CLOUDFLARE > MSS). That field takes the packet size, not the MSS: OPNsense subtracts 40 for IPv4.
+
+If a connection opens and then stalls on a large transfer, this is the fix, not the firewall.
 
 ## Troubleshooting
 

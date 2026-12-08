@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The default interface MTU is now 1236 (was 1300), so OPNsense advertises
+  MSS 1196 and full-size TCP segments stay inside the tunnel. A production path
+  dropped packets above about 1236 bytes, which stalled large transfers.
+
 ## [0.2.3] - 2026-12-04
 
 ### Added

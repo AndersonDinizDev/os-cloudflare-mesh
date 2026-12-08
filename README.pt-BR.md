@@ -55,11 +55,13 @@ O botão **Stop** é temporário: boot, mudança de WAN e eventos de VPN reconci
 
 ## MTU
 
-O nó usa MTU 1300 em `cfmN`, o mesmo do cliente oficial. O OPNsense informa o limite aos hosts da LAN por ICMP (PMTUD).
+O nó cria `cfmN` com MTU 1236, então o OPNsense anuncia MSS 1196 (1236 menos 40 dos cabeçalhos IPv4 e TCP) aos participantes da Mesh.
 
-Para equipamentos que ignoram PMTUD, a Cloudflare recomenda MTU 1280 no host de origem ou MSS 1240 na interface `CLOUDFLARE` (Interfaces > CLOUDFLARE > MSS), porque 1280 menos 20 de IP e 20 de TCP dá 1240. A dupla encapsulação adiciona overhead, e pacotes perto de 1460 bytes podem ser descartados.
+O valor é conservador de propósito. O túnel adiciona encapsulamento, e num caminho de produção medido pacotes acima de ~1236 bytes foram descartados enquanto os menores passavam. Com MTU maior, um segmento TCP cheio nunca sai do túnel e a conexão trava na primeira transferência grande.
 
-Se uma conexão abrir e travar em transferência grande, o ajuste é MTU ou MSS, não firewall.
+Se o nó ainda estiver com o padrão antigo (1300), ou se você aumentar o MTU, coloque **MSS 1236** na interface `CLOUDFLARE` (Interfaces > CLOUDFLARE > MSS). Esse campo recebe o tamanho do pacote, não o MSS: o OPNsense subtrai 40 no IPv4.
+
+Se uma conexão abrir e travar em transferência grande, o ajuste é esse, não o firewall.
 
 ## Solução de problemas
 

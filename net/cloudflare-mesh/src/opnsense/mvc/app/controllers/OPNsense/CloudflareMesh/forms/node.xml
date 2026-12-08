@@ -33,7 +33,7 @@
         <id>cloudflaremesh.mtu</id>
         <label>MTU</label>
         <type>text</type>
-        <help>Interface MTU. The Cloudflare One Client uses 1300.</help>
+        <help>Interface MTU. Defaults to 1236, which keeps TCP segments inside the tunnel (MSS 1196).</help>
         <advanced>true</advanced>
     </field>
     <field>
