@@ -28,8 +28,23 @@ const (
 	connectProtocol   = "cf-connect-ip"
 	h3DatagramSetting = 0x276
 	keepAlivePeriod   = time.Second
-	socketBuffer      = 4 << 20
+	socketBuffer      = 3 << 20
 )
+
+var socketBufferSteps = []int{socketBuffer, 2 << 20, 1 << 20}
+
+func tuneSocketBuffers(conn *net.UDPConn) {
+	for _, size := range socketBufferSteps {
+		if conn.SetReadBuffer(size) == nil {
+			break
+		}
+	}
+	for _, size := range socketBufferSteps {
+		if conn.SetWriteBuffer(size) == nil {
+			break
+		}
+	}
+}
 
 // Endpoint is everything needed to reach the MASQUE edge for one node.
 type Endpoint struct {
@@ -173,8 +188,7 @@ func (d *masqueDialer) Dial(ctx context.Context) (Conn, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listen udp: %w", err)
 	}
-	_ = udpConn.SetReadBuffer(socketBuffer)
-	_ = udpConn.SetWriteBuffer(socketBuffer)
+	tuneSocketBuffers(udpConn)
 
 	quicConn, err := quic.Dial(ctx, udpConn, addr, d.tlsConf, &quic.Config{
 		EnableDatagrams: true,

@@ -6,6 +6,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The QUIC socket buffer now tries 3 MiB, then 2 MiB and 1 MiB. A 4 MiB request
+  is rejected by the kernel on a default OPNsense (`kern.ipc.maxsockbuf`
+  4262144) and the socket silently kept the 41 KiB default, which is worse than
+  no tuning at all.
+
+## [0.2.4] - 2026-12-08
+
 ### Changed
 
 - The default interface MTU is now 1236 (was 1300), so OPNsense advertises
